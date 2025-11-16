@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GameCraft AI - 游戏素材生成器</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- GSAP for animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <!-- ScrollTrigger for scroll animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        accent: '#8B5CF6',
+                        dark: '#0F172A',
+                        'dark-light': '#1E293B',
+                        'dark-lighter': '#334155',
+                        light: '#F8FAFC',
+                        'light-dark': '#CBD5E1',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glow': '0 0 15px rgba(59, 130, 246, 0.5)',
+                        'glow-green': '0 0 15px rgba(16, 185, 129, 0.5)',
+                        'glow-purple': '0 0 15px rgba(139, 92, 246, 0.5)',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+            }
+            .text-shadow-green {
+                text-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+            }
+            .text-shadow-purple {
+                text-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+            }
+            .bg-gradient-primary {
+                background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
+            }
+            .bg-gradient-secondary {
+                background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+            }
+            .bg-gradient-accent {
+                background: linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%);
+            }
+            .bg-glass {
+                background: rgba(30, 41, 59, 0.7);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+            }
+            .scrollbar-hidden::-webkit-scrollbar {
+                display: none;
+            }
+            .scrollbar-hidden {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+            .grid-pattern {
+                background-image: 
+                    linear-gradient(rgba(51, 65, 85, 0.1) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(51, 65, 85, 0.1) 1px, transparent 1px);
+                background-size: 20px 20px;
+            }
+        }
+    </style>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap');
+        
+        body {
+            overflow-x: hidden;
+        }
+        
+        .asset-card {
+            transition: all 0.3s ease;
+        }
+        
+        .asset-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .slider-track {
+            height: 4px;
+            background: rgba(51, 65, 85, 0.5);
+            border-radius: 2px;
+        }
+        
+        .slider-thumb {
+            width: 16px;
+            height: 16px;
+            background: #3B82F6;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+            transition: all 0.2s ease;
+        }
+        
+        .slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        
+        .slider-thumb.active {
+            background: #10B981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+        }
+        
+        .loading-spinner {
+            border: 3px solid rgba(59, 130, 246, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid #3B82F6;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .generated-image {
+            transition: all 0.5s ease;
+        }
+        
+        .generated-image:hover {
+            transform: scale(1.02);
+        }
+        
+        .tooltip {
+            position: relative;
+        }
+        
+        .tooltip .tooltip-text {
+            visibility: hidden;
+            width: 200px;
+            background-color: rgba(15, 23, 42, 0.9);
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 8px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            border: 1px solid rgba(59, 130, 246, 0.5);
+        }
+        
+        .tooltip:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+        
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        
+        .parameter-value {
+            transition: all 0.3s ease;
+        }
+        
+        .parameter-value:hover {
+            color: #3B82F6;
+            text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+        
+        .tab-button.active {
+            border-bottom: 2px solid #3B82F6;
+            color: #3B82F6;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .ai-suggestion {
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+        
+        .ai-suggestion:hover {
+            border-left: 3px solid #8B5CF6;
+            background-color: rgba(139, 92, 246, 0.05);
+        }
+        
+        .history-item {
+            transition: all 0.3s ease;
+        }
+        
+        .history-item:hover {
+            background-color: rgba(59, 130, 246, 0.05);
+        }
+        
+        .history-item.active {
+            border-left: 3px solid #3B82F6;
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+        
+        .modal-content {
+            background-color: #1E293B;
+            margin: 10% auto;
+            padding: 20px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            width: 80%;
+            max-width: 800px;
+            animation: modalFadeIn 0.3s ease;
+        }
+        
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .close-button {
+            color: #CBD5E1;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .close-button:hover {
+            color: #3B82F6;
+            text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-dark text-light min-h-screen">
+    <!-- Background Grid Pattern -->
+    <div class="fixed inset-0 grid-pattern opacity-30 z-0"></div>
+    
+    <!-- Header -->
+    <header class="bg-glass border-b border-dark-lighter sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <div class="w-10 h-10 rounded-lg bg-gradient-primary flex items-center justify-center">
+                    <i class="fa fa-gamepad text-white text-xl"></i>
+                </div>
+                <h1 class="text-2xl font-display font-bold text-white">
+                    <span class="text-primary text-shadow">游戏</span>工坊<span class="text-primary text-shadow">AI</span>
+                </h1>
+            </div>
+            
+            <div class="flex items-center space-x-6">
+                <div class="relative hidden md:block">
+                    <input type="text" placeholder="搜索素材、风格、主题..." 
+                           class="bg-dark-lighter text-light-dark rounded-full py-2 px-4 pl-10 w-64 focus:outline-none focus:ring-2 focus:ring-primary focus:bg-dark-light transition-all">
+                    <i class="fa fa-search absolute left-3 top-3 text-light-dark"></i>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <button class="tooltip">
+                        <i class="fa fa-history text-xl text-light-dark hover:text-primary transition-colors"></i>
+                        <span class="tooltip-text">查看历史</span>
+                    </button>
+                    <button class="tooltip">
+                        <i class="fa fa-bookmark text-xl text-light-dark hover:text-primary transition-colors"></i>
+                        <span class="tooltip-text">已保存素材</span>
+                    </button>
+                    <button class="tooltip">
+                        <i class="fa fa-user-circle text-xl text-light-dark hover:text-primary transition-colors"></i>
+                        <span class="tooltip-text">个人资料</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-6 relative z-10">
+        <div class="flex flex-col lg:flex-row gap-6">
+            <!-- Left Sidebar - Asset Type Selection -->
+            <div class="lg:w-1/5 bg-glass rounded-xl p-4 border border-dark-lighter">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fa fa-th-large mr-2 text-primary"></i>
+                    素材类型
+                </h2>
+                
+                <div class="space-y-2">
+                    <button class="asset-type-btn w-full text-left py-3 px-4 rounded-lg bg-primary bg-opacity-20 border border-primary text-primary flex items-center justify-between active">
+                        <span>角色</span>
+                        <i class="fa fa-check-circle"></i>
+                    </button>
+                    
+                    <button class="asset-type-btn w-full text-left py-3 px-4 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center justify-between transition-all">
+                        <span>道具物品</span>
+                        <i class="fa fa-diamond opacity-0 hover:opacity-100 transition-opacity"></i>
+                    </button>
+                    
+                    <button class="asset-type-btn w-full text-left py-3 px-4 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center justify-between transition-all">
+                        <span>环境场景</span>
+                        <i class="fa fa-tree opacity-0 hover:opacity-100 transition-opacity"></i>
+                    </button>
+                    
+                    <button class="asset-type-btn w-full text-left py-3 px-4 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center justify-between transition-all">
+                        <span>UI元素</span>
+                        <i class="fa fa-window-maximize opacity-0 hover:opacity-100 transition-opacity"></i>
+                    </button>
+                    
+                    <button class="asset-type-btn w-full text-left py-3 px-4 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center justify-between transition-all">
+                        <span>特效粒子</span>
+                        <i class="fa fa-star opacity-0 hover:opacity-100 transition-opacity"></i>
+                    </button>
+                    
+                    <button class="asset-type-btn w-full text-left py-3 px-4 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center justify-between transition-all">
+                        <span>角色部件</span>
+                        <i class="fa fa-user opacity-0 hover:opacity-100 transition-opacity"></i>
+                    </button>
+                    
+                    <button class="asset-type-btn w-full text-left py-3 px-4 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center justify-between transition-all">
+                        <span>图标徽章</span>
+                        <i class="fa fa-shield opacity-0 hover:opacity-100 transition-opacity"></i>
+                    </button>
+                </div>
+                
+                <div class="mt-8">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fa fa-fire mr-2 text-secondary"></i>
+                        热门风格
+                    </h2>
+                    
+                    <div class="space-y-2">
+                        <button class="style-btn w-full text-left py-2 px-3 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center transition-all">
+                            <span class="w-3 h-3 rounded-full bg-purple-500 mr-2"></span>
+                            <span>奇幻</span>
+                        </button>
+                        
+                        <button class="style-btn w-full text-left py-2 px-3 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center transition-all">
+                            <span class="w-3 h-3 rounded-full bg-blue-500 mr-2"></span>
+                            <span>科幻</span>
+                        </button>
+                        
+                        <button class="style-btn w-full text-left py-2 px-3 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center transition-all">
+                            <span class="w-3 h-3 rounded-full bg-green-500 mr-2"></span>
+                            <span>卡通</span>
+                        </button>
+                        
+                        <button class="style-btn w-full text-left py-2 px-3 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center transition-all">
+                            <span class="w-3 h-3 rounded-full bg-yellow-500 mr-2"></span>
+                            <span>像素艺术</span>
+                        </button>
+                        
+                        <button class="style-btn w-full text-left py-2 px-3 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center transition-all">
+                            <span class="w-3 h-3 rounded-full bg-red-500 mr-2"></span>
+                            <span>写实</span>
+                        </button>
+                        
+                        <button class="style-btn w-full text-left py-2 px-3 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center transition-all">
+                            <span class="w-3 h-3 rounded-full bg-orange-500 mr-2"></span>
+                            <span>蒸汽朋克</span>
+                        </button>
+                        
+                        <button class="style-btn w-full text-left py-2 px-3 rounded-lg hover:bg-dark-lighter border border-transparent hover:border-dark-lighter flex items-center transition-all">
+                            <span class="w-3 h-3 rounded-full bg-pink-500 mr-2"></span>
+                            <span>日式动漫</span>
+                        </button>
+                    </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Center - Preview Area -->
+            <div class="lg:w-3/5 flex flex-col gap-6">
+                <!-- Preview Section -->
+                <div class="bg-glass rounded-xl p-6 border border-dark-lighter">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-semibold flex items-center">
+                            <i class="fa fa-eye mr-2 text-primary"></i>
+                            素材预览
+                        </h2>
+                        
+                        <div class="flex items-center space-x-3">
+                            <button id="refresh-btn" class="tooltip p-2 rounded-full hover:bg-dark-lighter transition-colors">
+                                <i class="fa fa-refresh text-light-dark"></i>
+                                <span class="tooltip-text">重新生成</span>
+                            </button>
+                            
+                            <button id="download-btn" class="tooltip p-2 rounded-full hover:bg-dark-lighter transition-colors">
+                                <i class="fa fa-download text-light-dark"></i>
+                                <span class="tooltip-text">下载素材</span>
+                            </button>
+                            
+                            <button id="save-btn" class="tooltip p-2 rounded-full hover:bg-dark-lighter transition-colors">
+                                <i class="fa fa-bookmark-o text-light-dark"></i>
+                                <span class="tooltip-text">保存到收藏</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="relative aspect-square bg-dark-light rounded-lg flex items-center justify-center overflow-hidden border border-dark-lighter">
+                        <!-- Placeholder Image -->
+                        <div id="placeholder-container" class="absolute inset-0 flex flex-col items-center justify-center">
+                            <img src="https://p9-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/6c7b1c07ac1b4e54a5241546537b33fa~tplv-a9rns2rl98-image.image?rcl=20251116110543BC26ABA3A42F845C441F&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1765854375&x-signature=vDPiu%2F%2FQaCObNsy16l2jZHTNmF4%3D" 
+                                 alt="游戏素材预览" 
+                                 class="max-w-full max-h-full object-contain opacity-50">
+                            <p class="mt-4 text-light-dark text-center">选择素材类型和参数，然后点击生成</p>
+                        </div>
+                        
+                        <!-- Generated Image Container -->
+                        <div id="generated-image-container" class="absolute inset-0 flex items-center justify-center hidden">
+                            <img id="generated-image" src="" alt="生成的素材" class="max-w-full max-h-full object-contain generated-image">
+                        </div>
+                        
+                        <!-- Loading Overlay -->
+                        <div id="loading-overlay" class="absolute inset-0 bg-dark bg-opacity-70 flex items-center justify-center hidden">
+                            <div class="flex flex-col items-center">
+                                <div class="loading-spinner mb-3"></div>
+                                <p class="text-light-dark">正在生成你的素材...</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 flex justify-between">
+                        <div class="flex items-center space-x-4">
+                            <button id="zoom-in-btn" class="tooltip p-2 rounded-full hover:bg-dark-lighter transition-colors">
+                                <i class="fa fa-search-plus text-light-dark"></i>
+                                <span class="tooltip-text">放大</span>
+                            </button>
+                            
+                            <button id="zoom-out-btn" class="tooltip p-2 rounded-full hover:bg-dark-lighter transition-colors">
+                                <i class="fa fa-search-minus text-light-dark"></i>
+                                <span class="tooltip-text">缩小</span>
+                            </button>
+                            
+                            <button id="reset-view-btn" class="tooltip p-2 rounded-full hover:bg-dark-lighter transition-colors">
+                                <i class="fa fa-arrows-alt text-light-dark"></i>
+                                <span class="tooltip-text">重置视图</span>
+                            </button>
+                        </div>
+                        
+                        <div class="flex items-center space-x-2">
+                            <span class="text-light-dark">分辨率:</span>
+                            <select id="resolution-select" class="bg-dark-lighter text-light-dark rounded-lg py-1 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary">
+                                <option value="512x512">512x512</option>
+                                <option value="768x768" selected>768x768</option>
+                                <option value="1024x1024">1024x1024</option>
+                                <option value="1024x1536">1024x1536</option>
+                                <option value="1536x1024">1536x1024</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 历史 & 收藏 Section -->
+                <div class="bg-glass rounded-xl p-6 border border-dark-lighter">
+                    <div class="flex border-b border-dark-lighter mb-4">
+                        <button class="tab-button active py-2 px-4 font-medium">历史</button>
+                        <button class="tab-button py-2 px-4 font-medium text-light-dark">收藏</button>
+                    </div>
+                    
+                    <div id="history-tab" class="tab-content active">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-medium">最近生成</h3>
+                            <button class="text-primary text-sm hover:underline">清除历史</button>
+                        </div>
+                        
+                        <div class="space-y-3 max-h-60 overflow-y-auto scrollbar-hidden">
+                            <div class="history-item p-3 rounded-lg flex items-center cursor-pointer active">
+                                <div class="w-16 h-16 bg-dark-light rounded flex items-center justify-center overflow-hidden mr-4">
+                                    <img src="https://p9-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/6c7b1c07ac1b4e54a5241546537b33fa~tplv-a9rns2rl98-image.image?rcl=20251116110543BC26ABA3A42F845C441F&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1765854375&x-signature=vDPiu%2F%2FQaCObNsy16l2jZHTNmF4%3D" 
+                                         alt="历史项" 
+                                         class="max-w-full max-h-full object-contain">
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium">奇幻巫师角色</p>
+                                    <p class="text-xs text-light-dark">2分钟前</p>
+                                </div>
+                                <button class="text-light-dark hover:text-primary">
+                                    <i class="fa fa-bookmark-o"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="history-item p-3 rounded-lg flex items-center cursor-pointer">
+                                <div class="w-16 h-16 bg-dark-light rounded flex items-center justify-center overflow-hidden mr-4">
+                                    <img src="https://p9-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/6c7b1c07ac1b4e54a5241546537b33fa~tplv-a9rns2rl98-image.image?rcl=20251116110543BC26ABA3A42F845C441F&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1765854375&x-signature=vDPiu%2F%2FQaCObNsy16l2jZHTNmF4%3D" 
+                                         alt="历史项" 
+                                         class="max-w-full max-h-full object-contain">
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium">科幻能量剑</p>
+                                    <p class="text-xs text-light-dark">15分钟前</p>
+                                </div>
+                                <button class="text-light-dark hover:text-primary">
+                                    <i class="fa fa-bookmark"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="history-item p-3 rounded-lg flex items-center cursor-pointer">
+                                <div class="w-16 h-16 bg-dark-light rounded flex items-center justify-center overflow-hidden mr-4">
+                                    <img src="https://p9-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/6c7b1c07ac1b4e54a5241546537b33fa~tplv-a9rns2rl98-image.image?rcl=20251116110543BC26ABA3A42F845C441F&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1765854375&x-signature=vDPiu%2F%2FQaCObNsy16l2jZHTNmF4%3D" 
+                                         alt="历史项" 
+                                         class="max-w-full max-h-full object-contain">
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium">魔法森林环境</p>
+                                    <p class="text-xs text-light-dark">1小时前</p>
+                                </div>
+                                <button class="text-light-dark hover:text-primary">
+                                    <i class="fa fa-bookmark-o"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="collections-tab" class="tab-content">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-medium">你的收藏</h3>
+                            <button class="text-primary text-sm hover:underline">创建收藏</button>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="p-3 rounded-lg bg-dark-light flex items-center justify-between">
+                                <div class="flex items-center">
+                                    <div class="w-10 h-10 rounded bg-gradient-primary flex items-center justify-center mr-3">
+                                        <i class="fa fa-star text-white"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium">收藏夹</p>
+                                        <p class="text-xs text-light-dark">12个素材</p>
+                                    </div>
+                                </div>
+                                <button class="text-light-dark hover:text-primary">
+                                    <i class="fa fa-chevron-right"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="p-3 rounded-lg bg-dark-light flex items-center justify-between">
+                                <div class="flex items-center">
+                                    <div class="w-10 h-10 rounded bg-gradient-secondary flex items-center justify-center mr-3">
+                                        <i class="fa fa-gamepad text-white"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium">RPG素材</p>
+                                        <p class="text-xs text-light-dark">8个素材</p>
+                                    </div>
+                                </div>
+                                <button class="text-light-dark hover:text-primary">
+                                    <i class="fa fa-chevron-right"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="p-3 rounded-lg bg-dark-light flex items-center justify-between">
+                                <div class="flex items-center">
+                                    <div class="w-10 h-10 rounded bg-gradient-accent flex items-center justify-center mr-3">
+                                        <i class="fa fa-rocket text-white"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium">科幻道具</p>
+                                        <p class="text-xs text-light-dark">5个素材</p>
+                                    </div>
+                                </div>
+                                <button class="text-light-dark hover:text-primary">
+                                    <i class="fa fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Sidebar - Parameter Controls -->
+            <div class="lg:w-1/5 space-y-6">
+                <!-- Prompt Input -->
+                <div class="bg-glass rounded-xl p-4 border border-dark-lighter">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fa fa-pencil mr-2 text-primary"></i>
+                        自定义提示词
+                    </h2>
+                    
+                    <textarea id="custom-prompt" placeholder="详细描述你的游戏素材..." 
+                              class="w-full bg-dark-lighter text-light rounded-lg p-3 h-32 resize-none focus:outline-none focus:ring-2 focus:ring-primary transition-all"></textarea>
+                    
+                    <div class="mt-3 flex justify-between">
+                        <button id="clear-prompt-btn" class="text-light-dark hover:text-primary text-sm transition-colors">
+                            清空
+                        </button>
+                        <button id="enhance-prompt-btn" class="text-primary hover:underline text-sm transition-colors">
+                            优化提示词
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Parameters -->
+                <div class="bg-glass rounded-xl p-4 border border-dark-lighter">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fa fa-sliders mr-2 text-primary"></i>
+                        参数
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <!-- Style -->
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-medium">风格</label>
+                                <span class="parameter-value text-xs text-primary">Fantasy</span>
+                            </div>
+                            <select id="style-select" class="w-full bg-dark-lighter text-light rounded-lg py-2 px-3 focus:outline-none focus:ring-1 focus:ring-primary">
+                                <option value="Fantasy">奇幻</option>
+                                <option value="Sci-Fi">科幻</option>
+                                <option value="Cartoon">卡通</option>
+                                <option value="Pixel Art">像素艺术</option>
+                                <option value="Realistic">写实</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Detail Level -->
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-medium">细节程度</label>
+                                <span class="parameter-value text-xs text-primary">High</span>
+                            </div>
+                            <input type="range" id="detail-slider" min="1" max="10" value="8" 
+                                   class="w-full appearance-none bg-transparent [&::-webkit-slider-runnable-track]:slider-track [&::-webkit-slider-thumb]:slider-thumb [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:-mt-[6px]">
+                            <div class="flex justify-between text-xs text-light-dark mt-1">
+                                <span>低</span>
+                                <span>高</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Color Palette -->
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-medium">调色板</label>
+                                <span class="parameter-value text-xs text-primary">Vibrant</span>
+                            </div>
+                            <select id="color-select" class="w-full bg-dark-lighter text-light rounded-lg py-2 px-3 focus:outline-none focus:ring-1 focus:ring-primary">
+                                <option value="Vibrant">鲜艳</option>
+                                <option value="Muted">柔和</option>
+                                <option value="Dark">暗黑</option>
+                                <option value="Bright">明亮</option>
+                                <option value="Monochromatic">单色</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Lighting -->
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-medium">光照</label>
+                                <span class="parameter-value text-xs text-primary">Soft</span>
+                            </div>
+                            <select id="lighting-select" class="w-full bg-dark-lighter text-light rounded-lg py-2 px-3 focus:outline-none focus:ring-1 focus:ring-primary">
+                                <option value="Soft">柔和</option>
+                                <option value="Hard">强烈</option>
+                                <option value="Dramatic">戏剧化</option>
+                                <option value="Neutral">中性</option>
+                                <option value="Ethereal">空灵</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Aspect Ratio -->
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-medium">宽高比</label>
+                                <span class="parameter-value text-xs text-primary">Square</span>
+                            </div>
+                            <select id="aspect-select" class="w-full bg-dark-lighter text-light rounded-lg py-2 px-3 focus:outline-none focus:ring-1 focus:ring-primary">
+                                <option value="1:1">正方形 (1:1)</option>
+                                <option value="4:3">标准 (4:3)</option>
+                                <option value="16:9">宽屏 (16:9)</option>
+                                <option value="3:4">竖屏 (3:4)</option>
+                                <option value="9:16">垂直 (9:16)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- AI Suggestions -->
+                <div class="bg-glass rounded-xl p-4 border border-dark-lighter">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fa fa-lightbulb-o mr-2 text-yellow-500"></i>
+                        AI推荐
+                    </h2>
+                    
+                    <div class="space-y-3">
+                        <div class="ai-suggestion p-3 rounded-lg cursor-pointer">
+                            <p class="text-sm">穿蓝色长袍、持发光法杖的奇幻巫师</p>
+                            <p class="text-xs text-light-dark mt-1">点击使用
+                        </div>
+                        
+                        <div class="ai-suggestion p-3 rounded-lg cursor-pointer">
+                            <p class="text-sm">带激光眼的科幻机器人角色</p>
+                            <p class="text-xs text-light-dark mt-1">点击使用
+                        </div>
+                        
+                        <div class="ai-suggestion p-3 rounded-lg cursor-pointer">
+                            <p class="text-sm">有魔法生物的魔法森林</p>
+                            <p class="text-xs text-light-dark mt-1">点击使用
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Generate Button -->
+                <div class="sticky bottom-0 bg-glass rounded-xl p-4 border border-dark-lighter">
+                    <div class="mb-3 p-3 bg-yellow-900 bg-opacity-20 border border-yellow-800 rounded-lg text-yellow-200 text-sm">
+                        <i class="fa fa-info-circle mr-2"></i>
+                        <span>由于安全限制，当前使用模拟数据。在实际环境中，将连接到真实的Pollinations AI API生成素材。</span>
+                    </div>
+                    <button id="generate-btn" class="w-full bg-gradient-primary hover:opacity-90 text-white font-semibold py-3 px-4 rounded-lg flex items-center justify-center transition-all shadow-glow">
+                        <i class="fa fa-magic mr-2"></i>
+                        生成素材
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <!-- Footer -->
+    <footer class="bg-glass border-t border-dark-lighter py-6 mt-8 relative z-10">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center space-x-2 mb-4 md:mb-0">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center">
+                        <i class="fa fa-gamepad text-white text-sm"></i>
+                    </div>
+                    <h2 class="text-xl font-display font-bold text-white">
+                        <span class="text-primary text-shadow">游戏</span>工坊<span class="text-primary text-shadow">AI</span>
+                    </h2>
+                </div>
+                
+                <div class="flex flex-wrap justify-center gap-6 mb-4 md:mb-0">
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">关于我们</a>
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">文档</a>
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">API</a>
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">价格</a>
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">联系我们</a>
+                </div>
+                
+                <div class="flex space-x-4">
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">
+                        <i class="fa fa-twitter"></i>
+                    </a>
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">
+                        <i class="fa fa-discord"></i>
+                    </a>
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">
+                        <i class="fa fa-instagram"></i>
+                    </a>
+                    <a href="#" class="text-light-dark hover:text-primary transition-colors">
+                        <i class="fa fa-github"></i>
+                    </a>
+                </div>
+            </div>
+            
+            <div class="border-t border-dark-lighter mt-6 pt-6 text-center text-sm text-light-dark">
+                <p>© 2025 GameCraft AI. 保留所有权利。生成的素材可用于个人和商业用途。</p>
+            </div>
+        </div>
+    </footer>
+    
+    <!-- Download Modal -->
+    <div id="download-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-button">&times;</span>
+            <h2 class="text-xl font-semibold mb-4">下载素材</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div class="bg-dark-light rounded-lg p-4 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-medium">PNG</h3>
+                        <p class="text-sm text-light-dark">透明背景</p>
+                    </div>
+                    <button onclick="downloadImage('png')" class="bg-gradient-primary hover:opacity-90 text-white py-2 px-4 rounded-lg text-sm transition-all">
+                        下载
+                    </button>
+                </div>
+                
+                <div class="bg-dark-light rounded-lg p-4 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-medium">JPG</h3>
+                        <p class="text-sm text-light-dark">高质量</p>
+                    </div>
+                    <button onclick="downloadImage('jpg')" class="bg-gradient-primary hover:opacity-90 text-white py-2 px-4 rounded-lg text-sm transition-all">
+                        下载
+                    </button>
+                </div>
+                
+                <div class="bg-dark-light rounded-lg p-4 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-medium">SVG</h3>
+                        <p class="text-sm text-light-dark">矢量格式</p>
+                    </div>
+                    <button onclick="downloadImage('svg')" class="bg-gradient-primary hover:opacity-90 text-white py-2 px-4 rounded-lg text-sm transition-all">
+                        下载
+                    </button>
+                </div>
+                
+                <div class="bg-dark-light rounded-lg p-4 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-medium">所有格式</h3>
+                        <p class="text-sm text-light-dark">ZIP压缩包</p>
+                    </div>
+                    <button onclick="downloadAllFormats()" class="bg-gradient-primary hover:opacity-90 text-white py-2 px-4 rounded-lg text-sm transition-all">
+                        下载
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex justify-end">
+                <button class="close-modal bg-dark-lighter hover:bg-dark-light text-light py-2 px-6 rounded-lg transition-all">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Preview Modal -->
+    <div id="preview-modal" class="modal">
+        <div class="modal-content bg-dark p-0 border-0 rounded-lg overflow-hidden">
+            <span class="close-button absolute top-4 right-4 text-2xl z-10">&times;</span>
+            
+            <div class="aspect-square bg-dark-light flex items-center justify-center">
+                <img id="modal-image" src="" alt="素材预览" class="max-w-full max-h-full object-contain">
+            </div>
+            
+            <div class="p-6">
+                <h2 class="text-xl font-semibold mb-2">素材预览</h2>
+                <p class="text-light-dark mb-4">点击拖动移动，使用鼠标滚轮缩放</p>
+                
+                <div class="flex justify-between">
+                    <div class="flex space-x-3">
+                        <button class="bg-dark-lighter hover:bg-dark-light text-light p-2 rounded-lg transition-all">
+                            <i class="fa fa-download mr-1"></i> 下载
+                        </button>
+                        <button class="bg-dark-lighter hover:bg-dark-light text-light p-2 rounded-lg transition-all">
+                            <i class="fa fa-bookmark-o mr-1"></i> 保存
+                        </button>
+                    </div>
+                    
+                    <div class="flex space-x-3">
+                        <button class="bg-dark-lighter hover:bg-dark-light text-light p-2 rounded-lg transition-all">
+                            <i class="fa fa-refresh mr-1"></i> 重新生成
+                        </button>
+                        <button class="close-modal bg-gradient-primary hover:opacity-90 text-white p-2 rounded-lg transition-all">
+                            关闭
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // DOM Elements
+        const generateBtn = document.getElementById('generate-btn');
+        const placeholderContainer = document.getElementById('placeholder-container');
+        const generatedImageContainer = document.getElementById('generated-image-container');
+        const generatedImage = document.getElementById('generated-image');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const downloadBtn = document.getElementById('download-btn');
+        const downloadModal = document.getElementById('download-modal');
+        const previewModal = document.getElementById('preview-modal');
+        const modalImage = document.getElementById('modal-image');
+        const closeButtons = document.querySelectorAll('.close-button, .close-modal');
+        const assetTypeBtns = document.querySelectorAll('.asset-type-btn');
+        const styleBtns = document.querySelectorAll('.style-btn');
+        const tabButtons = document.querySelectorAll('.tab-button');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const historyItems = document.querySelectorAll('.history-item');
+        const aiSuggestions = document.querySelectorAll('.ai-suggestion');
+        const customPrompt = document.getElementById('custom-prompt');
+        const clearPromptBtn = document.getElementById('clear-prompt-btn');
+        const enhancePromptBtn = document.getElementById('enhance-prompt-btn');
+        const styleSelect = document.getElementById('style-select');
+        const detailSlider = document.getElementById('detail-slider');
+        const colorSelect = document.getElementById('color-select');
+        const lightingSelect = document.getElementById('lighting-select');
+        const aspectSelect = document.getElementById('aspect-select');
+        const resolutionSelect = document.getElementById('resolution-select');
+        const zoomInBtn = document.getElementById('zoom-in-btn');
+        const zoomOutBtn = document.getElementById('zoom-out-btn');
+        const resetViewBtn = document.getElementById('reset-view-btn');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const saveBtn = document.getElementById('save-btn');
+        
+        // Sample generated images for demo purposes
+        const sampleGeneratedImages = [
+            'https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/1e2710c36f2c4f9884fabc9b5462e34c~tplv-a9rns2rl98-image.image?rcl=20251116110543BC26ABA3A42F845C441F&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1765854359&x-signature=2GVaR4Ej7C6GK880sK2%2Fog17aAg%3D',
+            'https://p9-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/6c7b1c07ac1b4e54a5241546537b33fa~tplv-a9rns2rl98-image.image?rcl=20251116110543BC26ABA3A42F845C441F&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1765854375&x-signature=vDPiu%2F%2FQaCObNsy16l2jZHTNmF4%3D'
+        ];
+        
+        // Default parameters
+        let currentParams = {
+            assetType: 'Characters',
+            style: 'Fantasy',
+            detailLevel: 8,
+            colorPalette: 'Vibrant',
+            lighting: 'Soft',
+            aspectRatio: '1:1',
+            resolution: '768x768',
+            prompt: ''
+        };
+        
+        // Sample prompts for different asset types
+        const samplePrompts = {
+            '角色': [
+                '奇幻巫师，蓝色长袍，手持发光法杖，魔法能量环绕，神秘氛围，游戏角色设计，高清细节',
+                '科幻机器人战士，金属装甲，发光眼睛，能量武器，未来派风格，游戏UI就绪',
+                '卡通冒险家，大眼睛，背着背包，友好表情，鲜艳色彩，儿童游戏角色，可爱风格',
+                '像素艺术骑士，8位风格，像素完美，复古游戏设计，剑与盾牌，等距视角'
+            ],
+            '道具物品': [
+                '魔法剑，古代符文，水晶剑柄，发光效果，奇幻游戏武器，透明背景，PNG格式',
+                '科幻能量枪，金属枪身，蓝色等离子体，科技设计，游戏UI就绪，高清细节',
+                '魔法药水瓶，发光液体，旋转星云，奇幻标签，道具设计，透明背景',
+                '黄金盾牌，复杂装饰，红宝石镶嵌，奇幻风格，高清细节，游戏图标'
+            ],
+            '环境场景': [
+                '魔法森林，古老树木，发光蘑菇，神秘雾气，奇幻RPG环境，宽屏比例，电影级光照',
+                '科幻城市，摩天大楼，飞行车辆，霓虹灯，赛博朋克风格，雨后反光，未来派',
+                '卡通村庄，彩色房屋，圆润形状，明亮色彩，儿童游戏背景，简洁设计',
+                '像素艺术城堡，16位风格，复古游戏，等距视角，细节纹理，经典游戏环境'
+            ],
+            'UI元素': [
+                '奇幻游戏UI，木质边框，魔法按钮，红宝石生命值，像素艺术风格，完整界面套件',
+                '科幻HUD，全息显示，雷达扫描，能量条，数字字体，蓝色调色板，透明背景',
+                '卡通菜单按钮，圆润形状，鲜艳色彩，点击效果，儿童游戏界面，图标集',
+                '像素艺术图标，8位风格，复古游戏，技能图标，状态显示，UI包'
+            ],
+            '特效粒子': [
+                '魔法火焰球，旋转效果，橙红色调，发光粒子，奇幻游戏特效，透明背景',
+                '科幻爆炸，碎片飞散，蓝色能量冲击波，高科技视觉效果，游戏特效',
+                '魔法闪光术，白色光芒，星星粒子，神秘光环，RPG技能效果，透明背景',
+                '像素艺术爆炸，方块碎片，复古游戏风格，8位色彩，粒子特效'
+            ],
+            '角色部件': [
+                '奇幻头盔，复杂装饰，神秘符号，金属质感，游戏角色装备，360度视图',
+                '科幻机械臂，发光线路，未来派设计，连接点，角色配件，高清细节',
+                '卡通眼睛，大而闪亮，多种表情，可爱风格，角色定制部件，透明背景',
+                '像素手套，8位风格，像素完美，复古游戏装备，角色配件，不同颜色变体'
+            ],
+            '图标徽章': [
+                '魔法公会徽章，神秘符号，发光边缘，奇幻设计，圆形图标，游戏标识',
+                '科幻等级徽章，金属质感，全息效果，科技设计，进度标识，UI元素',
+                '卡通成就徽章，星星形状，鲜艳色彩，可爱风格，奖励图标，游戏UI',
+                '像素艺术徽章，8位风格，复古游戏设计，像素完美，技能图标，透明背景'
+            ]
+        };
+        
+        // Generate asset function
+        async function generateAsset() {
+            // Show loading overlay
+            loadingOverlay.classList.remove('hidden');
+            
+            // Simulate API call with timeout
+            setTimeout(() => {
+                try {
+                    // Get random sample image
+                    const randomImage = sampleGeneratedImages[Math.floor(Math.random() * sampleGeneratedImages.length)];
+                    
+                    // Update image source
+                    generatedImage.src = randomImage;
+                    
+                    // Hide placeholder, show generated image
+                    placeholderContainer.classList.add('hidden');
+                    generatedImageContainer.classList.remove('hidden');
+                    
+                    // Update modal image
+                    modalImage.src = randomImage;
+                    
+                    // Add to history (in a real app, this would be saved to localStorage or a database)
+                    addToHistory(currentParams.prompt || getRandomSamplePrompt(), randomImage);
+                } catch (error) {
+                    console.error('Error generating asset:', error);
+                    alert('生成素材失败，请重试。');
+                } finally {
+                    // Hide loading overlay
+                    loadingOverlay.classList.add('hidden');
+                }
+            }, 2000);
+        }
+        
+        // Get random sample prompt based on current asset type
+        function getRandomSamplePrompt() {
+            const prompts = samplePrompts[currentParams.assetType];
+            return prompts[Math.floor(Math.random() * prompts.length)];
+        }
+        
+        // Add item to history (mock function)
+        function addToHistory(prompt, imageUrl) {
+            console.log('Adding to history:', prompt, imageUrl);
+            // In a real app, this would save to localStorage or a database
+        }
+        
+        // Download image function
+        function downloadImage(format) {
+            if (!generatedImage.src || generatedImage.src === '') {
+                alert('请先生成素材！');
+                return;
+            }
+            
+            // Check if image is from external URL (CORS issue)
+            if (generatedImage.src.includes('http') && !generatedImage.src.includes('localhost')) {
+                // For external images, create a download link directly
+                try {
+                    const a = document.createElement('a');
+                    a.href = generatedImage.src;
+                    a.download = `game-asset-${Date.now()}.${format}`;
+                    a.target = '_blank';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    
+                    // Show success message
+                    alert(`正在下载 ${format.toUpperCase()} 格式素材！\n\n注意：由于网络限制，可能需要在新窗口中右键保存图片。`);
+                } catch (error) {
+                    console.error('Download error:', error);
+                    alert('下载失败，请尝试右键保存图片。');
+                }
+                return;
+            }
+            
+            try {
+                // Create a canvas element for local images
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const img = new Image();
+                
+                img.crossOrigin = 'anonymous';
+                img.onload = function() {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    
+                    if (format === 'jpg') {
+                        // For JPG, create white background
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    }
+                    
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Convert to blob and download
+                    canvas.toBlob(function(blob) {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `game-asset-${Date.now()}.${format}`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                        
+                        // Show success message
+                        alert(`素材已下载为 ${format.toUpperCase()} 格式！`);
+                    }, `image/${format === 'jpg' ? 'jpeg' : format}`);
+                };
+                
+                img.onerror = function() {
+                    // Fallback for CORS issues
+                    const a = document.createElement('a');
+                    a.href = generatedImage.src;
+                    a.download = `game-asset-${Date.now()}.${format}`;
+                    a.target = '_blank';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    
+                    alert(`正在下载 ${format.toUpperCase()} 格式素材！\n\n注意：由于网络限制，可能需要在新窗口中右键保存图片。`);
+                };
+                
+                img.src = generatedImage.src;
+            } catch (error) {
+                console.error('Download error:', error);
+                alert('下载失败，请重试。');
+            }
+        }
+        
+        // Download all formats function
+        function downloadAllFormats() {
+            if (!generatedImage.src || generatedImage.src === '') {
+                alert('请先生成素材！');
+                return;
+            }
+            
+            // For demo purposes, just download PNG
+            // In a real app, this would create a ZIP file with all formats
+            alert('ZIP 压缩包下载功能即将推出！当前将下载 PNG 格式。');
+            downloadImage('png');
+        }
+        
+        // Event Listeners
+        generateBtn.addEventListener('click', generateAsset);
+        
+        downloadBtn.addEventListener('click', () => {
+            downloadModal.style.display = 'block';
+        });
+        
+        generatedImage.addEventListener('click', () => {
+            previewModal.style.display = 'block';
+        });
+        
+        closeButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                downloadModal.style.display = 'none';
+                previewModal.style.display = 'none';
+            });
+        });
+        
+        assetTypeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Remove active class from all buttons
+                assetTypeBtns.forEach(b => {
+                    b.classList.remove('active', 'bg-primary', 'bg-opacity-20', 'border-primary', 'text-primary');
+                    b.classList.add('hover:bg-dark-lighter', 'border-transparent', 'hover:border-dark-lighter');
+                    
+                    // Hide check icon
+                    const icon = b.querySelector('i');
+                    icon.classList.remove('fa-check-circle');
+                    icon.classList.add(icon.classList[1]); // Re-add original icon class
+                    icon.classList.add('opacity-0', 'hover:opacity-100');
+                });
+                
+                // Add active class to clicked button
+                btn.classList.add('active', 'bg-primary', 'bg-opacity-20', 'border-primary', 'text-primary');
+                btn.classList.remove('hover:bg-dark-lighter', 'border-transparent', 'hover:border-dark-lighter');
+                
+                // Show check icon
+                const icon = btn.querySelector('i');
+                icon.classList.remove(icon.classList[1], 'opacity-0', 'hover:opacity-100');
+                icon.classList.add('fa-check-circle');
+                
+                // Update current asset type
+                currentParams.assetType = btn.querySelector('span').textContent;
+                
+                // Update UI
+                updateParameterDisplay();
+            });
+        });
+        
+        styleBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Update current style
+                const style = btn.querySelector('span:last-child').textContent;
+                currentParams.style = style;
+                styleSelect.value = style;
+                
+                // Update UI
+                updateParameterDisplay();
+            });
+        });
+        
+        tabButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                // Remove active class from all buttons
+                tabButtons.forEach(btn => {
+                    btn.classList.remove('active', 'text-primary');
+                    btn.classList.add('text-light-dark');
+                });
+                
+                // Add active class to clicked button
+                button.classList.add('active', 'text-primary');
+                button.classList.remove('text-light-dark');
+                
+                // Hide all tab contents
+                tabContents.forEach(content => {
+                    content.classList.remove('active');
+                });
+                
+                // Show corresponding tab content
+                const tabId = button.textContent.toLowerCase();
+                document.getElementById(`${tabId}-tab`).classList.add('active');
+            });
+        });
+        
+        historyItems.forEach(item => {
+            item.addEventListener('click', () => {
+                // Remove active class from all items
+                historyItems.forEach(i => {
+                    i.classList.remove('active');
+                });
+                
+                // Add active class to clicked item
+                item.classList.add('active');
+                
+                // In a real app, this would load the saved image
+                const historyImage = item.querySelector('img').src;
+                generatedImage.src = historyImage;
+                modalImage.src = historyImage;
+                
+                // Show generated image container
+                placeholderContainer.classList.add('hidden');
+                generatedImageContainer.classList.remove('hidden');
+            });
+        });
+        
+        aiSuggestions.forEach(suggestion => {
+            suggestion.addEventListener('click', () => {
+                // Get suggestion text
+                const suggestionText = suggestion.querySelector('p:first-child').textContent;
+                
+                // Update custom prompt
+                customPrompt.value = suggestionText;
+                
+                // Update current prompt
+                currentParams.prompt = suggestionText;
+            });
+        });
+        
+        clearPromptBtn.addEventListener('click', () => {
+            customPrompt.value = '';
+            currentParams.prompt = '';
+        });
+        
+        enhancePromptBtn.addEventListener('click', () => {
+            if (customPrompt.value.trim()) {
+                // In a real app, this would call an API to enhance the prompt
+                alert('提示词优化功能即将推出！');
+            } else {
+                alert('请先输入提示词。');
+            }
+        });
+        
+        styleSelect.addEventListener('change', () => {
+            currentParams.style = styleSelect.value;
+            updateParameterDisplay();
+        });
+        
+        detailSlider.addEventListener('input', () => {
+            currentParams.detailLevel = detailSlider.value;
+            updateParameterDisplay();
+        });
+        
+        colorSelect.addEventListener('change', () => {
+            currentParams.colorPalette = colorSelect.value;
+            updateParameterDisplay();
+        });
+        
+        lightingSelect.addEventListener('change', () => {
+            currentParams.lighting = lightingSelect.value;
+            updateParameterDisplay();
+        });
+        
+        aspectSelect.addEventListener('change', () => {
+            currentParams.aspectRatio = aspectSelect.value;
+            updateParameterDisplay();
+        });
+        
+        resolutionSelect.addEventListener('change', () => {
+            currentParams.resolution = resolutionSelect.value;
+            updateParameterDisplay();
+        });
+        
+        // Zoom functionality
+        let currentZoom = 1;
+        const zoomStep = 0.1;
+        const maxZoom = 2;
+        const minZoom = 0.5;
+        
+        zoomInBtn.addEventListener('click', () => {
+            if (currentZoom < maxZoom) {
+                currentZoom += zoomStep;
+                generatedImage.style.transform = `scale(${currentZoom})`;
+            }
+        });
+        
+        zoomOutBtn.addEventListener('click', () => {
+            if (currentZoom > minZoom) {
+                currentZoom -= zoomStep;
+                generatedImage.style.transform = `scale(${currentZoom})`;
+            }
+        });
+        
+        resetViewBtn.addEventListener('click', () => {
+            currentZoom = 1;
+            generatedImage.style.transform = `scale(${currentZoom})`;
+        });
+        
+        refreshBtn.addEventListener('click', generateAsset);
+        
+        saveBtn.addEventListener('click', () => {
+            if (generatedImage.src) {
+                // Toggle bookmark icon
+                const icon = saveBtn.querySelector('i');
+                if (icon.classList.contains('fa-bookmark-o')) {
+                    icon.classList.remove('fa-bookmark-o');
+                    icon.classList.add('fa-bookmark');
+                    alert('素材已保存到您的收藏！');
+                } else {
+                    icon.classList.remove('fa-bookmark');
+                    icon.classList.add('fa-bookmark-o');
+                    alert('素材已从您的收藏中移除。');
+                }
+            } else {
+                alert('请先生成素材再保存。');
+            }
+        });
+        
+        // Update parameter display
+        function updateParameterDisplay() {
+            // Update parameter values display
+            const parameterValues = document.querySelectorAll('.parameter-value');
+            
+            parameterValues[0].textContent = currentParams.style;
+            parameterValues[1].textContent = getDetailLevelText(currentParams.detailLevel);
+            parameterValues[2].textContent = currentParams.colorPalette;
+            parameterValues[3].textContent = currentParams.lighting;
+            parameterValues[4].textContent = currentParams.aspectRatio;
+        }
+        
+        // Get detail level text
+        function getDetailLevelText(value) {
+            if (value <= 3) return 'Low';
+            if (value <= 6) return 'Medium';
+            return 'High';
+        }
+        
+        // Create particle effect on generate button click
+        generateBtn.addEventListener('click', createParticles);
+        
+        function createParticles(e) {
+            const button = e.currentTarget;
+            const rect = button.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            // Create 20 particles
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                
+                // Random size between 2px and 6px
+                const size = Math.random() * 4 + 2;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                
+                // Random color (blue, green, or purple)
+                const colors = ['#3B82F6', '#10B981', '#8B5CF6'];
+                particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                
+                // Position at center
+                particle.style.left = `${centerX}px`;
+                particle.style.top = `${centerY}px`;
+                
+                // Add to body
+                document.body.appendChild(particle);
+                
+                // Animate
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 3 + 1;
+                const lifetime = Math.random() * 1000 + 1000;
+                
+                let startTime = Date.now();
+                
+                function animateParticle() {
+                    const elapsed = Date.now() - startTime;
+                    const progress = elapsed / lifetime;
+                    
+                    if (progress >= 1) {
+                        particle.remove();
+                        return;
+                    }
+                    
+                    // Move particle
+                    const distance = speed * elapsed / 20;
+                    const x = centerX + Math.cos(angle) * distance;
+                    const y = centerY + Math.sin(angle) * distance;
+                    
+                    particle.style.left = `${x}px`;
+                    particle.style.top = `${y}px`;
+                    
+                    // Fade out
+                    particle.style.opacity = 1 - progress;
+                    
+                    // Continue animation
+                    requestAnimationFrame(animateParticle);
+                }
+                
+                requestAnimationFrame(animateParticle);
+            }
+        }
+        
+        // Initialize GSAP animations
+        document.addEventListener('DOMContentLoaded', () => {
+            // Animate header
+            gsap.from('header', {
+                y: -50,
+                opacity: 0,
+                duration: 0.8,
+                ease: 'power3.out'
+            });
+            
+            // Animate main content
+            gsap.from('.lg\\:w-1\\/5, .lg\\:w-3\\/5, .lg\\:w-1\\/5', {
+                y: 50,
+                opacity: 0,
+                duration: 0.8,
+                stagger: 0.2,
+                ease: 'power3.out',
+                delay: 0.3
+            });
+            
+            // Animate footer
+            gsap.from('footer', {
+                y: 50,
+                opacity: 0,
+                duration: 0.8,
+                ease: 'power3.out',
+                delay: 0.6
+            });
+        });
+    </script>
+</body>
+</html>
