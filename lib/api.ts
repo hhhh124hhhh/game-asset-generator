@@ -162,10 +162,12 @@ async function generateWithPollinations(params: AssetGenerationParams): Promise<
     return imageUrl
   } catch (error) {
     console.error('❌ Pollinations生成图像时出错:', error)
+    
+    const errorObj = error instanceof Error ? error : new Error(String(error))
     console.error('🔍 错误详情:', {
-      name: error.name,
-      message: error.message,
-      stack: error.stack
+      name: errorObj.name,
+      message: errorObj.message,
+      stack: errorObj.stack
     })
     
     // 尝试使用服务降级策略
@@ -191,13 +193,13 @@ async function generateWithPollinations(params: AssetGenerationParams): Promise<
     }
     
     // 提供更详细的错误信息
-    if (error instanceof Error) {
-      if (error.message.includes('超时')) {
+    if (errorObj instanceof Error) {
+      if (errorObj.message.includes('超时')) {
         throw new Error('Pollinations API请求超时，请检查网络连接或尝试其他服务')
-      } else if (error.message.includes('网络不可达')) {
+      } else if (errorObj.message.includes('网络不可达')) {
         throw new Error('Pollinations服务网络不可达，建议使用VPN或切换到国内服务')
       } else {
-        throw new Error(`Pollinations服务连接失败: ${error.message}`)
+        throw new Error(`Pollinations服务连接失败: ${errorObj.message}`)
       }
     } else {
       throw new Error('Pollinations服务连接失败')
@@ -238,7 +240,7 @@ async function generateWithAliyun(params: AssetGenerationParams): Promise<string
     let negativePrompt = ''
     if (params.assetType === 'character') {
       negativePrompt = '模糊, 低质量, 扭曲, 变形, 错误解剖, 多余肢体, 缺失肢体, 水印, 文字, 签名'
-    } else if (params.assetType === 'prop') {
+    } else if (params.assetType === 'item') {
       negativePrompt = '模糊, 低质量, 扭曲, 破损, 不完整, 水印, 文字, 签名'
     } else if (params.assetType === 'ui') {
       negativePrompt = '无透明背景, 白色背景'
@@ -288,10 +290,12 @@ async function generateWithAliyun(params: AssetGenerationParams): Promise<string
     return data.imageUrl
   } catch (error) {
     console.error('❌ 阿里云通义万相生成图像时出错:', error)
+    
+    const errorObj = error instanceof Error ? error : new Error(String(error))
     console.error('🔍 错误详情:', {
-      name: error.name,
-      message: error.message,
-      stack: error.stack
+      name: errorObj.name,
+      message: errorObj.message,
+      stack: errorObj.stack
     })
     
     // 尝试使用服务降级策略
@@ -658,24 +662,27 @@ export async function buildFullPrompt(prompt: string, params: Omit<AssetGenerati
   console.log('🔍 强制检查中文内容...')
   if (containsChinese(finalPrompt)) {
     console.log('🌐 检测到中文，强制翻译为英文...')
-    const translationResult = await translateForAI(finalPrompt)
-    if (translationResult.success) {
-      finalPrompt = translationResult.translatedText
-      translationApplied = true
-      console.log('✅ 强制翻译完成:', finalPrompt)
-      if (translationResult.enhancement.length > 0) {
-        enhancementWords = translationResult.enhancement.slice(0, 10) // 限制增强词数量
-        console.log('🚀 添加AI优化词:', enhancementWords.join(', '))
-      }
-    } else {
-      console.error('❌ 强制翻译失败:', translationResult.error)
-      // 如果翻译失败，使用客户端备用翻译
-      const fallbackResult = await translateTextClient(finalPrompt, 'en')
-      if (fallbackResult.success) {
-        finalPrompt = fallbackResult.translatedText
+    try {
+      const translationResult = await translateForAI(finalPrompt)
+      if (translationResult.success) {
+        finalPrompt = translationResult.translatedText
         translationApplied = true
-        console.log('🔄 备用翻译成功:', finalPrompt)
+        console.log('✅ 强制翻译完成:', finalPrompt)
+        if (translationResult.enhancement.length > 0) {
+          enhancementWords = translationResult.enhancement.slice(0, 10) // 限制增强词数量
+          console.log('🚀 添加AI优化词:', enhancementWords.join(', '))
+        }
+      } else {
+        console.error('❌ 强制翻译失败:', translationResult.error)
+        // 如果翻译失败，强制清理中文内容
+        finalPrompt = finalPrompt.replace(/[\u4e00-\u9fff]/g, '').trim()
+        console.log('🧹 强制清理中文后的提示词:', finalPrompt)
       }
+    } catch (translationError) {
+      console.error('❌ 翻译过程出错:', translationError)
+      // 如果翻译过程出错，强制清理中文内容
+      finalPrompt = finalPrompt.replace(/[\u4e00-\u9fff]/g, '').trim()
+      console.log('🧹 出错后清理中文的提示词:', finalPrompt)
     }
   } else {
     console.log('🎯 提示词已是英文，无需翻译')

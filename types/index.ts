@@ -1,5 +1,5 @@
 export interface AssetGenerationParams {
-  assetType: 'character' | 'item' | 'environment' | 'ui' | 'effect'
+  assetType: 'character' | 'item' | 'environment' | 'ui' | 'effect' | 'character-parts' | 'ui-badges'
   style: 'fantasy' | 'sci-fi' | 'cartoon' | 'pixel' | 'realistic'
   detailLevel: number
   colorPalette: string

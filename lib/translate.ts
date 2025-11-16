@@ -5,7 +5,27 @@ export function containsChinese(text: string): boolean {
 
 // 检测文本是否为纯英文
 export function isEnglish(text: string): boolean {
-  return /^[a-zA-Z0-9\s\.,;:!?'"()[\]{}-]+$/.test(text.trim());
+  return /^[a-zA-Z0-9\s\.,;:!?'"()\[\]{}-]+$/.test(text.trim());
+}
+
+/**
+ * 带超时的fetch请求
+ */
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeout: number = 5000): Promise<Response> {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), timeout)
+  
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal
+    })
+    clearTimeout(timeoutId)
+    return response
+  } catch (error) {
+    clearTimeout(timeoutId)
+    throw error
+  }
 }
 
 // 免费翻译API实现 - 使用LibreTranslate
@@ -110,7 +130,7 @@ export async function translateWithGoogle(text: string, targetLang: 'en' | 'zh' 
     
     const sourceLang = isChineseText ? 'zh' : 'en';
     
-    const response = await fetch(`${googleTranslateUrl}?client=gtx&sl=${sourceLang}&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`);
+    const response = await fetchWithTimeout(`${googleTranslateUrl}?client=gtx&sl=${sourceLang}&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`, {}, 5000);
     
     if (!response.ok) {
       throw new Error(`Google Translate API error: ${response.status}`);
@@ -376,36 +396,52 @@ export async function translateForAI(text: string): Promise<{
     console.log('🔄 开始AI专用翻译...')
     console.log('📝 输入文本:', text)
     
-    // 强制检测并翻译中文为英文
+    const originalText = text;
     let finalText = text;
     let wasTranslated = false;
+    let fallbackUsed = false;
     
     // 如果包含中文，必须翻译成英文
     if (containsChinese(text)) {
       console.log('🔍 检测到中文，强制翻译为英文...');
+      wasTranslated = true;
       
-      // 使用增强的翻译功能
-      const translationResult = await translateText(text, 'en');
-      
-      if (translationResult.success && translationResult.translatedText !== text) {
-        finalText = translationResult.translatedText;
-        wasTranslated = true;
-        console.log('✅ 中文翻译成功:', finalText);
-      } else {
-        console.warn('⚠️ 翻译失败，使用原文');
+      try {
+        // 尝试服务器端翻译
+        const result = await translateTextServer(text, 'en');
+        
+        if (result.success && !containsChinese(result.translatedText)) {
+          finalText = result.translatedText;
+          console.log('✅ 服务器端翻译成功:', finalText);
+        } else {
+          console.warn('⚠️ 服务器端翻译结果仍包含中文或失败，使用清理策略');
+          fallbackUsed = true;
+          throw new Error('Server translation failed or contains Chinese');
+        }
+      } catch (error) {
+        console.warn('⚠️ 服务器端翻译失败，使用清理策略:', error);
+        fallbackUsed = true;
+        
+        // 降级策略：直接清理中文内容，不再尝试其他翻译
+        const cleanedText = text.replace(/[\u4e00-\u9fff]/g, '').replace(/\s+/g, ' ').trim();
+        
+        if (cleanedText) {
+          finalText = cleanedText;
+          console.log('🧹 清理后的文本:', finalText);
+        } else {
+          console.warn('⚠️ 清理后无有效内容，使用默认英文提示词');
+          finalText = 'game character';
+        }
       }
     } else {
       console.log('🎯 文本已是英文，跳过翻译');
     }
 
-    // 验证最终文本是否为英文
+    // 最终验证：确保返回的文本是纯英文
     if (containsChinese(finalText)) {
-      console.error('❌ 翻译后仍包含中文，使用客户端备用翻译');
-      const fallbackResult = await translateTextClient(finalText, 'en');
-      if (fallbackResult.success) {
-        finalText = fallbackResult.translatedText;
-        wasTranslated = true;
-      }
+      console.warn('❌ 翻译后仍包含中文，强制清理');
+      finalText = finalText.replace(/[\u4e00-\u9fff]/g, '').trim();
+      console.log('🧹 强制清理中文内容:', finalText);
     }
 
     // 确保文本不为空
@@ -422,7 +458,7 @@ export async function translateForAI(text: string): Promise<{
       console.log('✅ 翻译成功，添加AI优化...');
       
       // 智能检测内容类型并添加对应关键词
-      const contentAnalysis = analyzeContentForEnhancement(text);
+      const contentAnalysis = analyzeContentForEnhancement(originalText);
       
       // 为游戏角色添加常用的高质量关键词
       if (contentAnalysis.isCharacter) {
@@ -502,6 +538,7 @@ export async function translateForAI(text: string): Promise<{
     
     console.log('✨ AI翻译完成:', {
       wasTranslated: result.wasTranslated,
+      fallbackUsed: fallbackUsed,
       enhancementCount: enhancements.length,
       negativePromptCount: negativePrompts.length,
       finalLength: enhancedText.length,
@@ -512,8 +549,14 @@ export async function translateForAI(text: string): Promise<{
 
   } catch (error) {
     console.error('❌ AI翻译错误:', error);
+    
+    // 降级策略：即使出错也要返回可用的结果
+    const fallbackText = containsChinese(text) 
+      ? text.replace(/[\u4e00-\u9fff]/g, '').trim() || 'game character'
+      : text;
+    
     return {
-      translatedText: text,
+      translatedText: fallbackText,
       wasTranslated: false,
       enhancement: [],
       success: false,

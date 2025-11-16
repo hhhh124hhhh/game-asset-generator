@@ -40,48 +40,48 @@ export interface PromptOptimizationResult {
 const PROMPT_TEMPLATES = {
   character: {
     fantasy: {
-      template: "[职业] [种族], [外貌特征], [服装装备], [动作姿态], [表情神态], [环境背景], 奇幻艺术风格, [技术参数]",
+      template: "[profession] [race], [appearance], [clothing], [pose], [expression], [environment], fantasy art style, [technical_params]",
       components: {
-        职业: ["精灵法师", "人类骑士", "矮人战士", "龙族祭祀", "暗影刺客"],
-        种族: ["精灵", "人类", "矮人", "兽人", "龙族", "半身人"],
-        外貌特征: ["银色长发", "发光眼睛", "精致五官", "威严气质", "神秘面容"],
-        服装装备: ["华丽法袍", "闪亮盔甲", "魔法饰品", "古老符文", "能量武器"],
-        动作姿态: ["施法姿势", "战斗准备", "站立凝视", "行走探索", "冥想状态"],
-        表情神态: ["专注神情", "自信微笑", "严肃表情", "神秘眼神", "威严姿态"],
-        环境背景: ["魔法森林", "古老城堡", "神秘祭坛", "战场废墟", "天空浮岛"]
+        profession: ["elf mage", "human knight", "dwarf warrior", "dragon priest", "shadow assassin"],
+        race: ["elf", "human", "dwarf", "orc", "dragonborn", "halfling"],
+        appearance: ["silver long hair", "glowing eyes", "delicate features", "majestic aura", "mysterious face"],
+        clothing: ["ornate robe", "shining armor", "magic accessories", "ancient runes", "energy weapons"],
+        pose: ["casting pose", "battle ready", "standing gaze", "walking exploration", "meditation state"],
+        expression: ["focused expression", "confident smile", "serious face", "mysterious gaze", "majestic posture"],
+        environment: ["magical forest", "ancient castle", "mysterious altar", "battlefield ruins", "sky floating island"]
       }
     },
     scifi: {
-      template: "[角色类型] [特征], [装备], [动作], [环境], 科幻风格, [技术参数]",
+      template: "[character_type] [features], [equipment], [action], [environment], sci-fi style, [technical_params]",
       components: {
-        角色类型: ["机械战士", "AI机器人", "太空探险家", "赛博刺客", "基因改造人"],
-        特征: ["发光装甲", "机械义肢", "全息面罩", "能量核心", "纳米材料"],
-        装备: ["等离子武器", "能量护盾", "喷射背包", "全息设备", "量子装置"],
-        动作: ["战斗姿态", "操作控制台", "太空行走", "黑客攻击", "扫描探测"],
-        环境: ["未来都市", "太空站", "外星景观", "虚拟空间", "废墟城市"]
+        character_type: ["mechanical warrior", "AI robot", "space explorer", "cyber assassin", "genetically modified human"],
+        features: ["glowing armor", "mechanical limbs", "holographic mask", "energy core", "nanomaterials"],
+        equipment: ["plasma weapons", "energy shields", "jetpacks", "holographic devices", "quantum devices"],
+        action: ["battle stance", "operating console", "space walking", "hacker attack", "scanning detection"],
+        environment: ["future city", "space station", "alien landscape", "virtual space", "ruined city"]
       }
     }
   },
   item: {
     weapon: {
-      template: "[武器类型] [材质特征], [装饰元素], [效果], [风格], 游戏资产, [技术参数]",
+      template: "[weapon_type] [material_features], [decorative_elements], [effects], [style], game asset, [technical_params]",
       components: {
-        武器类型: ["魔法剑", "能量枪", "战斧", "法杖", "弓箭"],
-        材质特征: ["钢铁剑身", "水晶镶嵌", "能量核心", "古代金属", "发光材料"],
-        装饰元素: ["符文雕刻", "宝石装饰", "复杂花纹", "神秘符号", "科技纹理"],
-        效果: ["发光效果", "能量环绕", "魔法光环", "粒子特效", "全息投影"]
+        weapon_type: ["magic sword", "energy gun", "battle axe", "magic staff", "bow and arrow"],
+        material_features: ["steel blade", "crystal inlay", "energy core", "ancient metal", "glowing material"],
+        decorative_elements: ["rune carving", "gem decoration", "complex patterns", "mysterious symbols", "tech texture"],
+        effects: ["glowing effect", "energy aura", "magic halo", "particle effects", "holographic projection"]
       }
     }
   },
   environment: {
     fantasy: {
-      template: "[环境类型] [特征], [时间氛围], [自然元素], [建筑], 奇幻风格, [技术参数]",
+      template: "[environment_type] [features], [time_atmosphere], [natural_elements], [architecture], fantasy style, [technical_params]",
       components: {
-        环境类型: ["魔法森林", "天空浮岛", "地下洞穴", "古老城堡", "神秘废墟"],
-        特征: ["发光植物", "古老树木", "水晶结构", "魔法能量", "神秘雾气"],
-        时间氛围: ["黎明时分", "月光照耀", "黄昏余晖", "星空夜晚", "晨雾缭绕"],
-        自然元素: ["瀑布", "古树", "花朵", "岩石", "河流"],
-        建筑: ["尖塔", "拱桥", "城墙", "祭坛", "雕像"]
+        environment_type: ["magical forest", "sky floating island", "underground cave", "ancient castle", "mysterious ruins"],
+        features: ["glowing plants", "ancient trees", "crystal structures", "magical energy", "mysterious fog"],
+        time_atmosphere: ["dawn time", "moonlight shining", "dusk afterglow", "starry night", "morning mist"],
+        natural_elements: ["waterfall", "ancient trees", "flowers", "rocks", "rivers"],
+        architecture: ["spire", "arch bridge", "city walls", "altar", "statue"]
       }
     }
   }
@@ -407,24 +407,47 @@ export class IntelligentPromptOptimizer {
   private buildOptimizedPrompt(userPrompt: string, analysis: any, template: any): string {
     let optimized = userPrompt
 
-    // 1. 如果有模板，使用模板结构
+    // 1. 如果有模板，使用模板结构（但限制扩展）
     if (template) {
-      optimized = this.applyTemplate(userPrompt, template)
+      const templateApplied = this.applyTemplate(userPrompt, template)
+      // 限制模板扩展的长度，避免过度优化
+      if (templateApplied.length <= userPrompt.length * 2) {
+        optimized = templateApplied
+      } else {
+        console.log('⚠️ 模板扩展过长，使用原始提示词')
+      }
     }
 
-    // 2. 添加风格一致性关键词
+    // 2. 添加风格一致性关键词（限制数量）
     const styleKeywords = STYLE_CONSISTENCY[analysis.style as keyof typeof STYLE_CONSISTENCY] || []
-    optimized += `, ${styleKeywords.join(', ')}`
+    // 只添加前3个风格关键词，避免过度扩展
+    const limitedStyleKeywords = styleKeywords.slice(0, 3)
+    if (limitedStyleKeywords.length > 0) {
+      optimized += `, ${limitedStyleKeywords.join(', ')}`
+    }
 
-    // 3. 添加质量关键词
+    // 3. 添加质量关键词（限制数量）
     const qualityLevel = this.params.quality === 'ultra' ? 'high' : 
                         this.params.quality === 'high' ? 'high' : 
                         this.params.quality === 'medium' ? 'medium' : 'low'
     const qualityKeywords = QUALITY_KEYWORDS[qualityLevel as keyof typeof QUALITY_KEYWORDS] || []
-    optimized += `, ${qualityKeywords.slice(0, 3).join(', ')}`
+    // 只添加前2个质量关键词
+    const limitedQualityKeywords = qualityKeywords.slice(0, 2)
+    if (limitedQualityKeywords.length > 0) {
+      optimized += `, ${limitedQualityKeywords.join(', ')}`
+    }
 
-    // 4. 添加技术参数
-    optimized += this.addTechnicalParameters()
+    // 4. 添加必要的技术参数（简化版）
+    const essentialParams = this.addEssentialTechnicalParameters()
+    if (essentialParams) {
+      optimized += essentialParams
+    }
+
+    // 5. 检查最终长度，如果过长则截断
+    if (optimized.length > 500) {
+      console.log('⚠️ 提示词过长，进行截断')
+      optimized = this.truncatePrompt(optimized, 500)
+    }
 
     return optimized
   }
@@ -457,6 +480,48 @@ export class IntelligentPromptOptimizer {
     result = result.replace(/\[[^\]]+\]/g, '')
 
     return result
+  }
+
+  /**
+   * 添加必要的技术参数（简化版）
+   */
+  private addEssentialTechnicalParameters(): string {
+    const params = []
+
+    // 只添加最基本的技术参数
+    params.push('game asset')
+
+    // 根据质量级别添加分辨率
+    if (this.params.quality === 'ultra' || this.params.quality === 'high') {
+      params.push('high quality')
+    }
+
+    return params.length > 0 ? `, ${params.join(', ')}` : ''
+  }
+
+  /**
+   * 截断过长的提示词
+   */
+  private truncatePrompt(prompt: string, maxLength: number): string {
+    if (prompt.length <= maxLength) return prompt
+
+    // 按逗号分割，保留最重要的部分
+    const parts = prompt.split(',').map(part => part.trim()).filter(part => part)
+    
+    // 优先保留原始用户输入的部分（通常在前面）
+    let truncated = ''
+    let currentLength = 0
+    
+    for (const part of parts) {
+      if (currentLength + part.length + 2 <= maxLength) {
+        truncated += (truncated ? ', ' : '') + part
+        currentLength += part.length + 2
+      } else {
+        break
+      }
+    }
+
+    return truncated || parts[0] // 确保至少返回一部分
   }
 
   /**

@@ -59,12 +59,12 @@ const controlNetOptions = [
 ]
 
 const aiSuggestions = [
-  '穿蓝色长袍、持发光法杖的奇幻巫师',
-  '带激光眼的科幻机器人角色',
-  '有魔法生物的魔法森林',
-  '像素风格的复古游戏角色',
-  '金属质感的科幻能量剑',
-  '卡通风格的可爱动物角色',
+  'Fantasy wizard in blue robes holding a glowing magic staff',
+  'Sci-fi robot character with laser eyes and metallic armor',
+  'Magical forest with enchanted creatures and mystical atmosphere',
+  'Pixel art retro game character with 8-bit style design',
+  'Sci-fi energy sword with metallic texture and glowing blade',
+  'Cute cartoon style animal character with big expressive eyes',
 ]
 
 export function EnhancedParameterPanel({ 
