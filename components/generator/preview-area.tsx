@@ -57,11 +57,10 @@ export const PreviewArea = forwardRef<PreviewAreaRef, PreviewAreaProps>(
       try {
         resetError()
         
-        // 构建完整的提示词
-        const fullPrompt = params.prompt || `高质量${params.style}风格的${params.assetType}，游戏素材，细节丰富`
+        // 直接使用用户的提示词，不进行额外优化
         const generationParams = {
           ...params,
-          prompt: fullPrompt
+          prompt: params.prompt || `${params.style}风格的${params.assetType}`
         }
         
         // 生成图像

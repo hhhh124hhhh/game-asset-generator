@@ -4,7 +4,6 @@ import { useState, useRef } from 'react'
 import { AssetTypeSelector } from './asset-type-selector'
 import { EnhancedParameterPanel } from './enhanced-parameter-panel'
 import { EnhancedPreviewArea } from './enhanced-preview-area'
-import { HistoryCollectionPanel } from './history-collection-panel'
 import { AssetGenerationParams, GenerationHistoryItem } from '@/types'
 
 export function EnhancedGeneratorLayout() {
@@ -29,6 +28,7 @@ export function EnhancedGeneratorLayout() {
   })
 
   const [selectedHistoryItem, setSelectedHistoryItem] = useState<GenerationHistoryItem | null>(null)
+  const [isGenerating, setIsGenerating] = useState(false)
 
   const previewAreaRef = useRef<{ handleGenerate: () => void }>(null)
   const mobilePreviewAreaRef = useRef<{ handleGenerate: () => void }>(null)
@@ -41,12 +41,22 @@ export function EnhancedGeneratorLayout() {
   }
 
   const triggerGenerate = () => {
+    setIsGenerating(true)
     const isMobile = window.innerWidth < 1024
     if (isMobile) {
       mobilePreviewAreaRef.current?.handleGenerate()
     } else {
       previewAreaRef.current?.handleGenerate()
     }
+    
+    // 模拟生成完成后重置状态
+    setTimeout(() => {
+      setIsGenerating(false)
+    }, 10000) // 10秒后重置，实际应该根据API响应来设置
+  }
+
+  const handleStopGeneration = () => {
+    setIsGenerating(false)
   }
 
   return (
@@ -62,15 +72,12 @@ export function EnhancedGeneratorLayout() {
             />
           </div>
 
-          {/* 中间区域 - 预览区 + 历史记录 */}
-          <div className="lg:w-2/4 flex flex-col gap-6">
+          {/* 中间区域 - 预览区 */}
+          <div className="lg:w-2/4">
             <EnhancedPreviewArea 
               params={currentParams} 
               ref={previewAreaRef}
               selectedHistoryItem={selectedHistoryItem}
-            />
-            <HistoryCollectionPanel 
-              onHistoryItemClick={setSelectedHistoryItem}
             />
           </div>
 
@@ -112,13 +119,6 @@ export function EnhancedGeneratorLayout() {
               onUpdateParams={updateParams}
               onGenerate={triggerGenerate}
               isMobile={true}
-            />
-          </div>
-          
-          {/* 历史记录 - 移动端底部 */}
-          <div className="bg-glass rounded-lg p-4 shadow-lg">
-            <HistoryCollectionPanel 
-              onHistoryItemClick={setSelectedHistoryItem}
             />
           </div>
         </div>

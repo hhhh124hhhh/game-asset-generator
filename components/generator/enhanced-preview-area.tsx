@@ -14,7 +14,6 @@ import {
   Eye, 
   RefreshCw, 
   Download, 
-  Bookmark, 
   ZoomIn, 
   ZoomOut, 
   Maximize2,
@@ -67,10 +66,10 @@ export const EnhancedPreviewArea = forwardRef<EnhancedPreviewAreaRef, EnhancedPr
       try {
         resetError()
         
-        // 构建完整的提示词
+        // 直接使用用户的提示词，不进行额外优化
         let fullPrompt = params.prompt
         if (!fullPrompt && params.generationMode === 'text2img') {
-          fullPrompt = `高质量${params.style}风格的${params.assetType}，游戏素材，细节丰富`
+          fullPrompt = `${params.style}风格的${params.assetType}`
         }
         
         const generationParams = {
@@ -120,15 +119,7 @@ export const EnhancedPreviewArea = forwardRef<EnhancedPreviewAreaRef, EnhancedPr
       }
     }
 
-    // 添加到收藏
-    const handleBookmark = () => {
-      if (currentImage) {
-        toast({
-          title: "已收藏",
-          description: "游戏素材已添加到收藏夹",
-        })
-      }
-    }
+
 
     // 缩放控制
     const handleZoomIn = () => {
@@ -173,10 +164,6 @@ export const EnhancedPreviewArea = forwardRef<EnhancedPreviewAreaRef, EnhancedPr
                   
                   <Button variant="ghost" size="icon" onClick={handleDownload} disabled={!currentImage}>
                     <Download className="h-4 w-4" />
-                  </Button>
-                  
-                  <Button variant="ghost" size="icon" onClick={handleBookmark} disabled={!currentImage}>
-                    <Bookmark className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

@@ -7,6 +7,7 @@ export interface AssetGenerationParams {
   aspectRatio: string
   resolution: string
   prompt: string
+  model?: string // 新增模型选择字段
   autoTranslate?: boolean // 新增翻译开关选项
   negativePrompt?: string // 新增负面提示词字段
   quality?: 'low' | 'medium' | 'high' | 'ultra'

@@ -1,7 +1,7 @@
 import { Header } from '@/components/layout/header'
 import { Footer } from '@/components/layout/footer'
 import { ExternalResourcesNav } from '@/components/layout/external-resources-nav'
-import { GeneratorLayout } from '@/components/generator/generator-layout'
+import { EnhancedGeneratorLayout } from '@/components/generator/enhanced-generator-layout'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -31,7 +31,7 @@ export default function Home() {
       
       <main className="container mx-auto px-4 py-6 relative z-10 flex-1">
         <div className="w-full h-full">
-          <GeneratorLayout />
+          <EnhancedGeneratorLayout />
         </div>
       </main>
       

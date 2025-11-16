@@ -10,8 +10,8 @@ import { Slider } from '@/components/ui/slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch' // 新增Switch组件导入
 import { AssetGenerationParams } from '@/types'
-import { Lightbulb, Trash2, Wand2, Sparkles } from 'lucide-react'
-import { PromptOptimizer } from './prompt-optimizer'
+import { Lightbulb, Trash2, Wand2, Sparkles, TrendingUp } from 'lucide-react'
+import { GameOptimizer } from './game-optimizer'
 
 interface ParameterPanelProps {
   params: AssetGenerationParams
@@ -100,7 +100,7 @@ export function ParameterPanel({ params, onUpdateParams, onGenerate, isMobile = 
   // 处理优化后的提示词
   const handleOptimizedPrompt = (optimizedPrompt: string, negativePrompt: string) => {
     onUpdateParams({ prompt: optimizedPrompt, negativePrompt })
-    setShowOptimizer(false)
+    // 保持优化器打开，让用户可以查看详细结果和选择不同级别
   }
 
   return (
@@ -138,9 +138,14 @@ export function ParameterPanel({ params, onUpdateParams, onGenerate, isMobile = 
               <span className="hidden md:inline">清空</span>
             </Button>
             
-            <Button variant="ghost" size="sm" onClick={() => setShowOptimizer(!showOptimizer)}>
-              <Sparkles className="h-4 w-4 md:mr-1" />
-              <span className="hidden md:inline">智能优化</span>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => setShowOptimizer(!showOptimizer)}
+              className={showOptimizer ? "bg-primary/20 text-primary" : ""}
+            >
+              <TrendingUp className="h-4 w-4 md:mr-1" />
+              <span className="hidden md:inline">渐进优化</span>
             </Button>
             
             <Button variant="ghost" size="sm" onClick={handleEnhancePrompt}>
@@ -162,10 +167,10 @@ export function ParameterPanel({ params, onUpdateParams, onGenerate, isMobile = 
             />
           </div>
           
-          {/* 提示词优化器 */}
+          {/* 游戏优化器 */}
           {showOptimizer && (
             <div className="mt-4">
-              <PromptOptimizer 
+              <GameOptimizer 
                 originalPrompt={params.prompt}
                 params={params}
                 onOptimizedPrompt={handleOptimizedPrompt}

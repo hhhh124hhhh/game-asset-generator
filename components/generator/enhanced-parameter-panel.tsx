@@ -12,8 +12,8 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { AssetGenerationParams } from '@/types'
-import { Lightbulb, Trash2, Wand2, Sparkles, Upload, Image as ImageIcon, RefreshCw, Settings } from 'lucide-react'
-import { PromptOptimizer } from './prompt-optimizer'
+import { Lightbulb, Trash2, Wand2, Sparkles, Upload, Image as ImageIcon, RefreshCw, Settings, TrendingUp } from 'lucide-react'
+import { GameOptimizer } from './game-optimizer'
 
 interface EnhancedParameterPanelProps {
   params: AssetGenerationParams & {
@@ -40,6 +40,15 @@ const styleOptions = [
   { value: 'realistic', label: '写实' },
 ]
 
+const modelOptions = [
+  { value: 'auto', label: '智能选择', description: '根据素材类型自动选择最佳模型' },
+  { value: 'flux', label: 'Flux', description: '通用模型，平衡质量与速度' },
+  { value: 'sdxl', label: 'SDXL', description: '适合角色生成，细节丰富' },
+  { value: 'dall-e-3', label: 'DALL-E 3', description: '高质量生成，适合写实风格' },
+  { value: 'gptimage', label: 'GPT-Image', description: '适合道具和UI元素' },
+  { value: 'stable-diffusion-xl-1024-v1-0', label: 'SDXL v1.0', description: 'SDXL稳定版本' },
+]
+
 const controlNetOptions = [
   { value: 'canny', label: 'Canny边缘' },
   { value: 'depth', label: '深度图' },
@@ -62,7 +71,7 @@ export function EnhancedParameterPanel({
   params, 
   onUpdateParams, 
   onGenerate, 
-  isMobile = false 
+  isMobile = false
 }: EnhancedParameterPanelProps) {
   const [suggestionsExpanded, setSuggestionsExpanded] = useState(false)
   const [isExpanded, setIsExpanded] = useState(!isMobile)
@@ -146,23 +155,28 @@ export function EnhancedParameterPanel({
   // 处理优化后的提示词
   const handleOptimizedPrompt = (optimizedPrompt: string, negativePrompt: string) => {
     onUpdateParams({ prompt: optimizedPrompt, negativePrompt })
-    setShowOptimizer(false)
+    // 保持优化器打开，让用户可以查看详细结果和选择不同级别
   }
 
   return (
     <div className={`space-y-6 ${isMobile ? 'bg-glass rounded-lg shadow-lg p-4' : ''}`}>
-      {isMobile && (
-        <div className="flex justify-between items-center mb-4">
+      {/* 控制按钮区域 */}
+      <div className="flex justify-between items-center">
+        {isMobile && (
           <h2 className="text-xl font-semibold">参数调整</h2>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={() => setIsExpanded(!isExpanded)}
-          >
-            {isExpanded ? '收起' : '展开'}
-          </Button>
+        )}
+        <div className="flex gap-2">
+          {isMobile && (
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => setIsExpanded(!isExpanded)}
+            >
+              {isExpanded ? '收起' : '展开'}
+            </Button>
+          )}
         </div>
-      )}
+      </div>
 
       {(!isMobile || isExpanded) && (
         <Tabs value={params.generationMode || 'text2img'} onValueChange={handleModeChange} className="w-full">
@@ -198,9 +212,14 @@ export function EnhancedParameterPanel({
                   <span className="hidden md:inline">清空</span>
                 </Button>
                 
-                <Button variant="ghost" size="sm" onClick={() => setShowOptimizer(!showOptimizer)}>
-                  <Sparkles className="h-4 w-4 md:mr-1" />
-                  <span className="hidden md:inline">智能优化</span>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => setShowOptimizer(!showOptimizer)}
+                  className={showOptimizer ? "bg-primary/20 text-primary" : ""}
+                >
+                  <TrendingUp className="h-4 w-4 md:mr-1" />
+                  <span className="hidden md:inline">渐进优化</span>
                 </Button>
                 
                 <Button variant="ghost" size="sm" onClick={handleEnhancePrompt}>
@@ -222,10 +241,10 @@ export function EnhancedParameterPanel({
                 />
               </div>
               
-              {/* 提示词优化器 */}
+              {/* 游戏优化器 */}
               {showOptimizer && (
                 <div className="mt-4">
-                  <PromptOptimizer 
+                  <GameOptimizer 
                     originalPrompt={params.prompt}
                     params={params}
                     onOptimizedPrompt={handleOptimizedPrompt}
@@ -367,6 +386,32 @@ export function EnhancedParameterPanel({
             </h2>
             
             <div className="space-y-4">
+              {/* 模型选择 */}
+              <div>
+                <Label className="text-sm font-medium">AI模型</Label>
+                <Select 
+                  value={params.model || 'auto'} 
+                  onValueChange={(value) => onUpdateParams({ model: value as any })}
+                >
+                  <SelectTrigger className="w-full bg-dark-lighter text-light border-dark-light mt-2">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {modelOptions.map(option => (
+                      <SelectItem key={option.value} value={option.value}>
+                        <div className="flex flex-col">
+                          <span>{option.label}</span>
+                          <span className="text-xs text-light-dark">{option.description}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-light-dark mt-1">
+                  选择不同的AI模型以获得最佳生成效果
+                </p>
+              </div>
+              
               {/* 风格选择 */}
               <div>
                 <Label className="text-sm font-medium">风格</Label>

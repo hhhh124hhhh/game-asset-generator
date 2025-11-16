@@ -179,62 +179,65 @@ export class IntelligentPromptOptimizer {
   /**
    * 主优化函数
    */
-  optimizePrompt(userPrompt: string): PromptOptimizationResult {
-    // 1. 分析用户输入
-    const analysis = this.analyzeUserInput(userPrompt)
-    
-    // 2. 选择最佳模板
-    const template = this.selectBestTemplate(analysis)
-    
-    // 3. 构建优化提示词
-    let optimizedPrompt = this.buildOptimizedPrompt(userPrompt, analysis, template)
-    
-    // 4. 应用风格一致性（如果启用）
-    let consistencyApplied = false
-    let styleProfile: StyleProfile | undefined
-    let characterProfile: CharacterProfile | undefined
-    
-    if (this.params.enableConsistency) {
-      const consistencyResult = this.applyStyleConsistency(optimizedPrompt, analysis)
-      if (consistencyResult) {
-        optimizedPrompt = consistencyResult.prompt
-        styleProfile = consistencyResult.styleProfile
-        characterProfile = consistencyResult.characterProfile
-        consistencyApplied = true
+    optimizePrompt(userPrompt: string): PromptOptimizationResult {
+      // 1. 分析用户输入
+      const analysis = this.analyzeUserInput(userPrompt)
+      
+      // 2. 选择最佳模板
+      const template = this.selectBestTemplate(analysis)
+      
+      // 3. 构建优化提示词
+      let optimizedPrompt = this.buildOptimizedPrompt(userPrompt, analysis, template)
+      
+      // 4. 增强提示词具体性和相关性
+      optimizedPrompt = this.enhancePromptSpecificity(optimizedPrompt, analysis)
+      
+      // 5. 应用风格一致性（如果启用）
+      let consistencyApplied = false
+      let styleProfile: StyleProfile | undefined
+      let characterProfile: CharacterProfile | undefined
+      
+      if (this.params.enableConsistency) {
+        const consistencyResult = this.applyStyleConsistency(optimizedPrompt, analysis)
+        if (consistencyResult) {
+          optimizedPrompt = consistencyResult.prompt
+          styleProfile = consistencyResult.styleProfile
+          characterProfile = consistencyResult.characterProfile
+          consistencyApplied = true
+        }
+      }
+      
+      // 5. 生成负面提示词
+      const negativePrompt = this.generateNegativePrompt()
+      
+      // 6. 验证负面提示词质量
+      const negativePromptValidation = validateNegativePrompt(negativePrompt)
+      
+      // 7. 计算质量评分
+      const qualityScore = this.calculateQualityScore(optimizedPrompt)
+      
+      // 8. 生成改进建议
+      const suggestions = this.generateSuggestions(analysis, qualityScore)
+      
+      // 9. 识别增强项
+      const enhancements = this.identifyEnhancements(userPrompt, optimizedPrompt)
+
+      return {
+        optimizedPrompt,
+        negativePrompt,
+        qualityScore,
+        suggestions,
+        assetType: analysis.assetType,
+        detectedStyle: analysis.style,
+        complexity: this.convertComplexityToNumber(analysis.complexity),
+        missingElements: analysis.missingElements,
+        appliedTemplate: template?.name,
+        negativePromptQuality: negativePromptValidation.quality,
+        styleProfile,
+        characterProfile,
+        consistencyApplied
       }
     }
-    
-    // 5. 生成负面提示词
-    const negativePrompt = this.generateNegativePrompt()
-    
-    // 6. 验证负面提示词质量
-    const negativePromptValidation = validateNegativePrompt(negativePrompt)
-    
-    // 7. 计算质量评分
-    const qualityScore = this.calculateQualityScore(optimizedPrompt)
-    
-    // 8. 生成改进建议
-    const suggestions = this.generateSuggestions(analysis, qualityScore)
-    
-    // 9. 识别增强项
-    const enhancements = this.identifyEnhancements(userPrompt, optimizedPrompt)
-
-    return {
-      optimizedPrompt,
-      negativePrompt,
-      qualityScore,
-      suggestions,
-      assetType: analysis.assetType,
-      detectedStyle: analysis.style,
-      complexity: this.convertComplexityToNumber(analysis.complexity),
-      missingElements: analysis.missingElements,
-      appliedTemplate: template?.name,
-      negativePromptQuality: negativePromptValidation.quality,
-      styleProfile,
-      characterProfile,
-      consistencyApplied
-    }
-  }
 
   /**
    * 分析用户输入
@@ -667,5 +670,173 @@ export class IntelligentPromptOptimizer {
       console.warn('风格一致性应用失败:', error)
       return null
     }
+  }
+
+  /**
+   * 增强提示词具体性和相关性
+   */
+  private enhancePromptSpecificity(prompt: string, analysis: any): string {
+    let enhancedPrompt = prompt
+
+    // 根据素材类型添加具体性增强
+    switch (analysis.assetType) {
+      case 'character':
+        enhancedPrompt = this.enhanceCharacterPrompt(enhancedPrompt, analysis)
+        break
+      case 'item':
+        enhancedPrompt = this.enhanceItemPrompt(enhancedPrompt, analysis)
+        break
+      case 'environment':
+        enhancedPrompt = this.enhanceEnvironmentPrompt(enhancedPrompt, analysis)
+        break
+      case 'ui':
+        enhancedPrompt = this.enhanceUIPrompt(enhancedPrompt, analysis)
+        break
+    }
+
+    // 添加通用具体性增强
+    enhancedPrompt = this.addUniversalSpecificity(enhancedPrompt, analysis)
+
+    return enhancedPrompt
+  }
+
+  /**
+   * 增强角色提示词具体性
+   */
+  private enhanceCharacterPrompt(prompt: string, analysis: any): string {
+    const specificityEnhancers = []
+
+    // 添加外貌细节
+    if (!prompt.includes('face') && !prompt.includes('eyes')) {
+      specificityEnhancers.push('detailed face', 'expressive eyes')
+    }
+
+    // 添加服装细节
+    if (!prompt.includes('clothing') && !prompt.includes('armor')) {
+      specificityEnhancers.push('detailed clothing', 'intricate textures')
+    }
+
+    // 添加姿势和动作
+    if (!prompt.includes('pose') && !prompt.includes('standing')) {
+      specificityEnhancers.push('dynamic pose', 'natural stance')
+    }
+
+    // 添加表情
+    if (!prompt.includes('expression') && !prompt.includes('emotion')) {
+      specificityEnhancers.push('determined expression', 'focused gaze')
+    }
+
+    return specificityEnhancers.length > 0 
+      ? `${prompt}, ${specificityEnhancers.join(', ')}`
+      : prompt
+  }
+
+  /**
+   * 增强道具提示词具体性
+   */
+  private enhanceItemPrompt(prompt: string, analysis: any): string {
+    const specificityEnhancers = []
+
+    // 添加材质细节
+    if (!prompt.includes('material') && !prompt.includes('texture')) {
+      specificityEnhancers.push('detailed material texture', 'realistic surface')
+    }
+
+    // 添加工艺细节
+    if (!prompt.includes('craftsmanship') && !prompt.includes('detailed')) {
+      specificityEnhancers.push('master craftsmanship', 'intricate details')
+    }
+
+    // 添加光照效果
+    if (!prompt.includes('lighting') && !prompt.includes('glow')) {
+      specificityEnhancers.push('proper lighting', 'realistic shadows')
+    }
+
+    return specificityEnhancers.length > 0 
+      ? `${prompt}, ${specificityEnhancers.join(', ')}`
+      : prompt
+  }
+
+  /**
+   * 增强环境提示词具体性
+   */
+  private enhanceEnvironmentPrompt(prompt: string, analysis: any): string {
+    const specificityEnhancers = []
+
+    // 添加深度感
+    if (!prompt.includes('depth') && !prompt.includes('perspective')) {
+      specificityEnhancers.push('depth of field', 'atmospheric perspective')
+    }
+
+    // 添加环境细节
+    if (!prompt.includes('detailed') && !prompt.includes('rich')) {
+      specificityEnhancers.push('rich environment', 'detailed background')
+    }
+
+    // 添加氛围
+    if (!prompt.includes('atmosphere') && !prompt.includes('mood')) {
+      specificityEnhancers.push('immersive atmosphere', 'captivating mood')
+    }
+
+    return specificityEnhancers.length > 0 
+      ? `${prompt}, ${specificityEnhancers.join(', ')}`
+      : prompt
+  }
+
+  /**
+   * 增强UI提示词具体性
+   */
+  private enhanceUIPrompt(prompt: string, analysis: any): string {
+    const specificityEnhancers = []
+
+    // 添加UI设计原则
+    if (!prompt.includes('clean') && !prompt.includes('clear')) {
+      specificityEnhancers.push('clean design', 'clear visual hierarchy')
+    }
+
+    // 添加可用性特征
+    if (!prompt.includes('intuitive') && !prompt.includes('user-friendly')) {
+      specificityEnhancers.push('intuitive design', 'user-friendly interface')
+    }
+
+    // 添加现代UI特征
+    if (!prompt.includes('modern') && !prompt.includes('contemporary')) {
+      specificityEnhancers.push('modern UI design', 'contemporary style')
+    }
+
+    return specificityEnhancers.length > 0 
+      ? `${prompt}, ${specificityEnhancers.join(', ')}`
+      : prompt
+  }
+
+  /**
+   * 添加通用具体性增强
+   */
+  private addUniversalSpecificity(prompt: string, analysis: any): string {
+    const universalEnhancers = []
+
+    // 添加质量关键词
+    if (!prompt.includes('high quality') && !prompt.includes('detailed')) {
+      universalEnhancers.push('highly detailed', 'professional quality')
+    }
+
+    // 添加技术规格
+    if (!prompt.includes('8k') && !prompt.includes('resolution')) {
+      universalEnhancers.push('8k resolution', 'sharp details')
+    }
+
+    // 添加艺术性
+    if (!prompt.includes('artistic') && !prompt.includes('creative')) {
+      universalEnhancers.push('artistic composition', 'creative design')
+    }
+
+    // 添加游戏资产标识
+    if (!prompt.includes('game asset')) {
+      universalEnhancers.push('game ready asset', 'optimized for gaming')
+    }
+
+    return universalEnhancers.length > 0 
+      ? `${prompt}, ${universalEnhancers.join(', ')}`
+      : prompt
   }
 }

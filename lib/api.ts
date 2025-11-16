@@ -53,10 +53,22 @@ export function buildPollinationsUrl(prompt: string, params: Partial<AssetGenera
 // Pollinations API (通过后端代理)
 async function generateWithPollinations(params: AssetGenerationParams): Promise<string> {
   try {
-    // 构建完整的提示词（现在是异步的）
-    const fullPrompt = await buildFullPrompt(params)
+    console.log('🚀 开始AI图像生成流程...')
+    console.log('📋 输入参数:', JSON.stringify(params, null, 2))
     
-    console.log('生成提示词:', fullPrompt)
+    // 构建完整的提示词（现在是异步的）
+    const fullPrompt = await buildFullPrompt(params.prompt, params)
+    console.log('✨ 构建的完整提示词:', fullPrompt)
+    
+    // 最终检查：确保提示词是英文
+    if (containsChinese(fullPrompt)) {
+      console.error('❌ 严重错误：buildFullPrompt返回的提示词仍包含中文！')
+      console.log('🔧 强制清理中文内容...')
+      const cleanPrompt = fullPrompt.replace(/[\u4e00-\u9fff]/g, '').trim()
+      console.log('🧹 清理后的提示词:', cleanPrompt)
+      // 使用清理后的提示词
+      return await generateWithPollinations({...params, prompt: cleanPrompt})
+    }
     
     // 解析分辨率参数
     let width = 768, height = 768
@@ -65,6 +77,52 @@ async function generateWithPollinations(params: AssetGenerationParams): Promise<
       width = parseInt(parts[0]) || 768
       height = parseInt(parts[1]) || 768
     }
+    console.log('📐 图像尺寸:', `${width}x${height}`)
+    
+    // 选择最佳模型
+    let selectedModel = 'flux' // 默认模型
+    let negativePrompt = 'abstract, blurry, low quality, distorted, surreal, unrealistic, painting, cartoon'
+    
+    // 根据素材类型和需求选择模型
+    if (params.assetType === 'character') {
+      // 角色生成优先使用SDXL
+      selectedModel = 'sdxl'
+    } else if (params.assetType === 'item' || params.assetType === 'ui') {
+      // 道具和UI元素使用支持透明背景的模型
+      selectedModel = 'gptimage'
+      negativePrompt += 'no transparency, white background'
+    } else if (params.style === 'realistic') {
+      // 真实风格尝试使用DALL-E 3
+      selectedModel = 'dall-e-3'
+    } else if (params.style === 'cartoon') {
+      // 卡通风格使用SDXL
+      selectedModel = 'sdxl'
+    }
+    
+    console.log(`🤖 选择模型: ${selectedModel} for ${params.assetType}`)
+    console.log('🚫 负向提示词:', negativePrompt || '无')
+    
+    console.log('📡 发送API请求到 Pollinations...')
+    const requestData = {
+      prompt: fullPrompt,
+      width: width,
+      height: height,
+      model: selectedModel,
+      seed: Date.now().toString(),
+      // 添加质量控制参数
+      quality: 'high',
+      enhance: true,
+      // 减少抽象性，增加具体性参数
+      style: params.style || 'realistic',
+      // 添加负向提示词避免抽象效果
+      negative_prompt: negativePrompt,
+      // 调整生成参数以获得更具体的结果
+      cfg_scale: 7.5,
+      steps: 30,
+      // 透明背景支持（仅限gptimage模型）
+      transparent: selectedModel === 'gptimage'
+    }
+    console.log('📦 API请求数据:', JSON.stringify(requestData, null, 2))
     
     // 通过后端代理调用Pollinations API
     const response = await fetch('/api/generate/pollinations', {
@@ -72,53 +130,51 @@ async function generateWithPollinations(params: AssetGenerationParams): Promise<
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        prompt: fullPrompt,
-        width: width,
-        height: height,
-        model: 'flux',
-        seed: Date.now().toString(),
-        // 添加质量控制参数
-        quality: 'high',
-        enhance: true,
-        // 减少抽象性，增加具体性参数
-        style: 'realistic',
-        // 添加负向提示词避免抽象效果
-        negative_prompt: 'abstract, blurry, low quality, distorted, surreal, unrealistic, painting, cartoon',
-        // 调整生成参数以获得更具体的结果
-        cfg_scale: 7.5,
-        steps: 30
-      })
+      body: JSON.stringify(requestData)
     })
+    
+    console.log('📡 API响应状态:', response.status, response.statusText)
     
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
+      console.error('❌ API错误响应:', errorData)
       throw new Error(errorData.error || `Pollinations API error: ${response.status}`)
     }
     
     // 检查响应类型
     const contentType = response.headers.get('content-type')
+    console.log('📄 响应内容类型:', contentType)
+    
     if (!contentType || !contentType.startsWith('image/')) {
       throw new Error(`响应不是图像格式: ${contentType}`)
     }
     
+    console.log('🔄 处理图像数据...')
     // 获取图像数据并创建URL
     const imageBlob = await response.blob()
+    console.log('📊 图像Blob大小:', imageBlob.size, 'bytes')
+    
     const imageUrl = URL.createObjectURL(imageBlob)
     
-    console.log('✅ Pollinations图像生成成功! URL:', imageUrl)
+    console.log(`✅ Pollinations图像生成成功! 模型: ${selectedModel}, URL:`, imageUrl)
+    console.log('🎯 生成流程完成')
     
     return imageUrl
   } catch (error) {
     console.error('❌ Pollinations生成图像时出错:', error)
+    console.error('🔍 错误详情:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack
+    })
     
     // 尝试使用服务降级策略
     try {
-      console.log('Pollinations失败，尝试切换到其他服务...')
+      console.log('🔄 Pollinations失败，尝试切换到其他服务...')
       const fallbackService = await apiServiceManager.switchToAvailableImageService()
       
       if (fallbackService !== 'pollinations') {
-        console.log(`自动切换到 ${fallbackService} 服务`)
+        console.log(`🔄 自动切换到 ${fallbackService} 服务`)
         
         // 根据降级服务调用相应的生成函数
         switch (fallbackService) {
@@ -131,7 +187,7 @@ async function generateWithPollinations(params: AssetGenerationParams): Promise<
         }
       }
     } catch (fallbackError) {
-      console.error('服务降级也失败:', fallbackError)
+      console.error('❌ 服务降级也失败:', fallbackError)
     }
     
     // 提供更详细的错误信息
@@ -152,40 +208,115 @@ async function generateWithPollinations(params: AssetGenerationParams): Promise<
 // 通义万相 API (国内服务)
 async function generateWithAliyun(params: AssetGenerationParams): Promise<string> {
   try {
-    // 构建完整的提示词
-    const fullPrompt = await buildFullPrompt(params)
+    console.log('🚀 开始阿里云通义万相图像生成...')
+    console.log('📋 输入参数:', JSON.stringify(params, null, 2))
     
-    console.log('使用通义万相生成图片:', fullPrompt)
+    // 构建完整的提示词
+    const fullPrompt = await buildFullPrompt(params.prompt, params)
+    console.log('✨ 构建的完整提示词:', fullPrompt)
+    
+    // 最终检查：确保提示词是英文
+    if (containsChinese(fullPrompt)) {
+      console.error('❌ 严重错误：buildFullPrompt返回的提示词仍包含中文！')
+      console.log('🔧 强制清理中文内容...')
+      const cleanPrompt = fullPrompt.replace(/[\u4e00-\u9fff]/g, '').trim()
+      console.log('🧹 清理后的提示词:', cleanPrompt)
+      // 使用清理后的提示词
+      return await generateWithAliyun({...params, prompt: cleanPrompt})
+    }
+    
+    // 解析分辨率参数
+    let width = 768, height = 768
+    if (params.resolution) {
+      const parts = params.resolution.split('x')
+      width = parseInt(parts[0]) || 768
+      height = parseInt(parts[1]) || 768
+    }
+    console.log('📐 图像尺寸:', `${width}x${height}`)
+    
+    // 构建负向提示词
+    let negativePrompt = ''
+    if (params.assetType === 'character') {
+      negativePrompt = '模糊, 低质量, 扭曲, 变形, 错误解剖, 多余肢体, 缺失肢体, 水印, 文字, 签名'
+    } else if (params.assetType === 'prop') {
+      negativePrompt = '模糊, 低质量, 扭曲, 破损, 不完整, 水印, 文字, 签名'
+    } else if (params.assetType === 'ui') {
+      negativePrompt = '无透明背景, 白色背景'
+    }
+    console.log('🚫 负向提示词:', negativePrompt || '无')
+    
+    console.log('📡 发送API请求到阿里云通义万相...')
+    const requestData = {
+      prompt: fullPrompt,
+      negative_prompt: negativePrompt,
+      width: width,
+      height: height,
+      model: 'wanx-v1',
+      seed: Date.now().toString(),
+      steps: 30,
+      cfg_scale: 7.5,
+      style: params.style || 'realistic'
+    }
+    console.log('📦 API请求数据:', JSON.stringify(requestData, null, 2))
     
     const response = await fetch('/api/generate/aliyun', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        prompt: fullPrompt,
-        width: params.resolution ? parseInt(params.resolution.split('x')[0]) : 768,
-        height: params.resolution ? parseInt(params.resolution.split('x')[1]) : 768,
-        seed: Date.now().toString()
-      })
+      body: JSON.stringify(requestData)
     })
     
+    console.log('📡 API响应状态:', response.status, response.statusText)
+    
     if (!response.ok) {
-      const errorData = await response.json()
-      throw new Error(errorData.error || `通义万相API error: ${response.status}`)
+      const errorData = await response.json().catch(() => ({}))
+      console.error('❌ API错误响应:', errorData)
+      throw new Error(errorData.error || `阿里云API error: ${response.status}`)
     }
     
     const data = await response.json()
+    console.log('📄 API响应数据:', JSON.stringify(data, null, 2))
     
     if (!data.success || !data.imageUrl) {
       throw new Error(data.error || '图片生成失败')
     }
     
-    console.log('✅ 通义万相图像生成成功! URL:', data.imageUrl)
+    console.log('✅ 阿里云通义万相图像生成成功! URL:', data.imageUrl)
+    console.log('🎯 生成流程完成')
+    
     return data.imageUrl
   } catch (error) {
-    console.error('❌ 通义万相生成图像时出错:', error)
-    throw error
+    console.error('❌ 阿里云通义万相生成图像时出错:', error)
+    console.error('🔍 错误详情:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack
+    })
+    
+    // 尝试使用服务降级策略
+    try {
+      console.log('🔄 阿里云失败，尝试切换到其他服务...')
+      const fallbackService = await apiServiceManager.switchToAvailableImageService()
+      
+      if (fallbackService !== 'aliyun') {
+        console.log(`🔄 自动切换到 ${fallbackService} 服务`)
+        
+        // 根据降级服务调用相应的生成函数
+        switch (fallbackService) {
+          case 'pollinations':
+            return await generateWithPollinations(params)
+          case 'volcengine':
+            return await generateWithVolcengine(params)
+          default:
+            throw error
+        }
+      }
+    } catch (fallbackError) {
+      console.error('❌ 服务降级也失败:', fallbackError)
+    }
+    
+    throw new Error(`阿里云通义万相服务连接失败: ${error instanceof Error ? error.message : '未知错误'}`)
   }
 }
 
@@ -196,24 +327,36 @@ async function generateWithAliyun(params: AssetGenerationParams): Promise<string
  */
 export async function generateGameAsset(params: AssetGenerationParams): Promise<string> {
   try {
+    console.log('🎮 开始游戏素材生成流程...')
+    console.log('📋 输入参数:', JSON.stringify(params, null, 2))
+    
     const config = apiServiceManager.getConfig()
     const selectedService = config.imageService
+    console.log('🔧 当前使用的图像服务:', selectedService)
     
-    console.log(`使用 ${selectedService} 服务生成图片`)
+    console.log(`📡 使用 ${selectedService} 服务生成图片`)
     
     switch (selectedService) {
       case 'aliyun':
+        console.log('📡 调用阿里云通义万相服务生成图像...')
         return await generateWithAliyun(params)
       
       case 'volcengine':
+        console.log('📡 调用火山引擎服务生成图像...')
         return await generateWithVolcengine(params)
       
       case 'pollinations':
       default:
+        console.log('📡 调用Pollinations服务生成图像...')
         return await generateWithPollinations(params)
     }
   } catch (error) {
     console.error('❌ 生成游戏素材失败:', error)
+    console.error('🔍 错误详情:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack
+    })
     throw error
   }
 }
@@ -230,13 +373,18 @@ export async function generateImageFromReference(params: AssetGenerationParams &
   generationMode?: 'text2img' | 'img2img'
 }): Promise<string> {
   try {
+    console.log('🖼️ 开始以图生图流程...')
+    console.log('📋 输入参数:', JSON.stringify(params, null, 2))
+    
     const config = apiServiceManager.getConfig()
     const selectedService = config.imageService
+    console.log('🔧 当前使用的图像服务:', selectedService)
     
-    console.log(`使用 ${selectedService} 服务进行以图生图`)
+    console.log(`📡 使用 ${selectedService} 服务进行以图生图`)
     
     // 构建完整的提示词
-    const fullPrompt = await buildFullPrompt(params)
+    const fullPrompt = await buildFullPrompt(params.prompt, params)
+    console.log('✨ 构建的完整提示词:', fullPrompt)
     
     // 解析分辨率参数
     let width = 768, height = 768
@@ -245,10 +393,17 @@ export async function generateImageFromReference(params: AssetGenerationParams &
       width = parseInt(parts[0]) || 768
       height = parseInt(parts[1]) || 768
     }
+    console.log('📐 图像尺寸:', `${width}x${height}`)
+    console.log('⚙️ 以图生图参数:')
+    console.log('- 参考图像:', params.referenceImage.substring(0, 50) + '...')
+    console.log('- 变换强度:', params.img2imgStrength || 0.7)
+    console.log('- 控制网络类型:', params.controlNetType || 'canny')
+    console.log('- 生成模式:', params.generationMode || 'img2img')
     
     // 根据服务类型调用相应的以图生图API
     switch (selectedService) {
       case 'pollinations':
+        console.log('📡 调用Pollinations服务进行以图生图...')
         return await generateImg2ImgWithPollinations({
           prompt: fullPrompt,
           referenceImage: params.referenceImage,
@@ -260,6 +415,7 @@ export async function generateImageFromReference(params: AssetGenerationParams &
         })
       
       case 'aliyun':
+        console.log('📡 调用阿里云通义万相服务进行以图生图...')
         return await generateImg2ImgWithAliyun({
           prompt: fullPrompt,
           referenceImage: params.referenceImage,
@@ -270,6 +426,7 @@ export async function generateImageFromReference(params: AssetGenerationParams &
         })
       
       case 'volcengine':
+        console.log('📡 调用火山引擎服务进行以图生图...')
         return await generateImg2ImgWithVolcengine({
           prompt: fullPrompt,
           referenceImage: params.referenceImage,
@@ -280,10 +437,16 @@ export async function generateImageFromReference(params: AssetGenerationParams &
         })
       
       default:
+        console.error(`❌ 不支持以图生图的服务: ${selectedService}`)
         throw new Error(`不支持以图生图的服务: ${selectedService}`)
     }
   } catch (error) {
     console.error('❌ 以图生图失败:', error)
+    console.error('🔍 错误详情:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack
+    })
     throw error
   }
 }
@@ -450,13 +613,25 @@ async function generateImg2ImgWithVolcengine(params: {
  * @param params 生成参数
  * @returns 完整的提示词字符串
  */
-async function buildFullPrompt(params: AssetGenerationParams): Promise<string> {
-  const { assetType, style, detailLevel, colorPalette, lighting, prompt, autoTranslate, negativePrompt } = params
+export async function buildFullPrompt(prompt: string, params: Omit<AssetGenerationParams, 'prompt'>): Promise<string> {
+  const { assetType, style, detailLevel, colorPalette, lighting, autoTranslate, negativePrompt } = params
   
-  // 1. 首先使用智能提示词优化器
+  console.log('🚀 开始构建完整提示词...')
+  console.log('📝 原始输入:', { prompt, assetType, style, autoTranslate })
+  
+  // 1. 预处理用户提示词 - 清理和标准化
+  console.log('🧹 预处理用户提示词...')
+  const cleanedPrompt = preprocessUserPrompt(prompt)
+  console.log('✨ 清理后提示词:', cleanedPrompt)
+  
+  // 2. 智能检测提示词语言和质量
+  const languageAnalysis = analyzePromptLanguage(cleanedPrompt)
+  console.log('🌍 语言分析:', languageAnalysis)
+  
+  // 3. 使用智能提示词优化器
   console.log('🧠 使用智能提示词优化器...')
-  const optimizedResult = optimizePrompt(prompt, {
-    prompt,
+  const optimizedResult = optimizePrompt(cleanedPrompt, {
+    prompt: cleanedPrompt,
     assetType,
     style,
     quality: detailLevel >= 80 ? 'ultra' : detailLevel >= 60 ? 'high' : detailLevel >= 40 ? 'medium' : 'low',
@@ -471,61 +646,177 @@ async function buildFullPrompt(params: AssetGenerationParams): Promise<string> {
   console.log('✨ 智能优化结果:')
   console.log('- 优化后提示词:', optimizedResult.optimizedPrompt)
   console.log('- 质量评分:', optimizedResult.qualityScore)
+  console.log('- 检测风格:', optimizedResult.detectedStyle)
   console.log('- 负面提示词:', optimizedResult.negativePrompt)
   
-  // 2. 预处理优化后的提示词
-  const processedPrompt = preprocessUserPrompt(optimizedResult.optimizedPrompt)
-  
-  // 3. 检查是否需要翻译（仅在autoTranslate为true时）
-  let finalPrompt = processedPrompt
+  // 4. 强制翻译决策 - 确保AI只接收英文
+  let finalPrompt = optimizedResult.optimizedPrompt
   let enhancementWords: string[] = []
+  let translationApplied = false
   
-  if (autoTranslate !== false && containsChinese(processedPrompt)) {
-    console.log('🌐 检测到中文提示词，正在翻译...')
-    const translationResult = await translateForAI(processedPrompt)
+  // 强制检查并翻译任何中文内容
+  console.log('🔍 强制检查中文内容...')
+  if (containsChinese(finalPrompt)) {
+    console.log('🌐 检测到中文，强制翻译为英文...')
+    const translationResult = await translateForAI(finalPrompt)
     if (translationResult.success) {
       finalPrompt = translationResult.translatedText
-      console.log('✅ 翻译完成:', finalPrompt)
+      translationApplied = true
+      console.log('✅ 强制翻译完成:', finalPrompt)
       if (translationResult.enhancement.length > 0) {
-        enhancementWords = translationResult.enhancement
-        console.log('🚀 添加AI优化词:', translationResult.enhancement.join(', '))
+        enhancementWords = translationResult.enhancement.slice(0, 10) // 限制增强词数量
+        console.log('🚀 添加AI优化词:', enhancementWords.join(', '))
       }
     } else {
-      console.warn('⚠️ 翻译失败，使用原文:', translationResult.error)
+      console.error('❌ 强制翻译失败:', translationResult.error)
+      // 如果翻译失败，使用客户端备用翻译
+      const fallbackResult = await translateTextClient(finalPrompt, 'en')
+      if (fallbackResult.success) {
+        finalPrompt = fallbackResult.translatedText
+        translationApplied = true
+        console.log('🔄 备用翻译成功:', finalPrompt)
+      }
     }
-  } else if (autoTranslate === false && containsChinese(processedPrompt)) {
-    console.log('🔇 翻译已关闭，使用中文提示词')
+  } else {
+    console.log('🎯 提示词已是英文，无需翻译')
   }
   
-  // 4. 构建结构化提示词
+  // 最终验证：确保没有中文字符
+  if (containsChinese(finalPrompt)) {
+    console.warn('⚠️ 翻译后仍包含中文，强制清理')
+    finalPrompt = finalPrompt.replace(/[\u4e00-\u9fff]/g, '').trim()
+  }
+  
+  // 5. 构建结构化提示词
+  console.log('🏗️ 构建结构化提示词...')
   const structuredPrompt = buildStructuredPrompt(finalPrompt, params)
+  console.log('📐 结构化结果:', structuredPrompt.substring(0, 200) + (structuredPrompt.length > 200 ? '...' : ''))
   
-  // 5. 合并负面提示词（用户提供的 + 智能优化的）
-  const allNegativePrompts = [
-    ...(negativePrompt ? negativePrompt.split(',').map(p => p.trim()) : []),
-    ...optimizedResult.negativePrompt.split(',').map(p => p.trim())
-  ].filter(Boolean)
+  // 6. 智能合并负面提示词
+  const allNegativePrompts = mergeNegativePrompts(
+    negativePrompt, 
+    optimizedResult.negativePrompt,
+    translationApplied ? enhancementWords.filter(w => w.includes('deformed') || w.includes('bad')) : []
+  )
   
-  // 6. 添加质量增强词
+  // 7. 构建最终提示词
   let resultPrompt = structuredPrompt
-  if (enhancementWords.length > 0) {
-    resultPrompt += `, ${enhancementWords.join(', ')}`
+  
+  // 添加翻译增强词（避免重复）
+  const uniqueEnhancements = enhancementWords.filter(word => 
+    !structuredPrompt.toLowerCase().includes(word.toLowerCase())
+  )
+  if (uniqueEnhancements.length > 0) {
+    resultPrompt += `, ${uniqueEnhancements.join(', ')}`
   }
   
-  // 7. 添加负面提示词（如果API支持）
+  // 添加负面提示词
   if (allNegativePrompts.length > 0) {
     resultPrompt += `, (negative prompt: ${allNegativePrompts.join(', ')})`
   }
   
-  console.log('📊 提示词构建统计:')
+  // 8. 最终质量检查和日志
+  const finalAnalysis = analyzePromptQuality(resultPrompt)
+  console.log('📊 提示词构建完成统计:')
   console.log('- 原始提示词:', prompt)
-  console.log('- 智能优化:', optimizedResult.optimizedPrompt)
+  console.log('- 语言分析:', languageAnalysis)
+  console.log('- 智能优化:', optimizedResult.optimizedPrompt.substring(0, 100) + '...')
+  console.log('- 翻译应用:', translationApplied)
   console.log('- 质量评分:', optimizedResult.qualityScore)
-  console.log('- 质量增强:', enhancementWords.join(', '))
-  console.log('- 负面提示词:', allNegativePrompts.join(', '))
-  console.log('- 最终提示词:', resultPrompt)
+  console.log('- 最终长度:', resultPrompt.length, '字符')
+  console.log('- 负面提示词数量:', allNegativePrompts.length)
+  console.log('🎯 最终提示词预览:', resultPrompt.substring(0, 150) + (resultPrompt.length > 150 ? '...' : ''))
   
   return resultPrompt
+}
+
+/**
+ * 分析提示词语言构成
+ */
+function analyzePromptLanguage(prompt: string): {
+  hasChinese: boolean;
+  hasEnglish: boolean;
+  mixed: boolean;
+  chineseRatio: number;
+  englishRatio: number;
+  totalChars: number;
+} {
+  const chineseChars = (prompt.match(/[\u4e00-\u9fff]/g) || []).length
+  const englishChars = (prompt.match(/[a-zA-Z]/g) || []).length
+  const totalChars = prompt.replace(/\s/g, '').length
+  
+  return {
+    hasChinese: chineseChars > 0,
+    hasEnglish: englishChars > 0,
+    mixed: chineseChars > 0 && englishChars > 0,
+    chineseRatio: totalChars > 0 ? chineseChars / totalChars : 0,
+    englishRatio: totalChars > 0 ? englishChars / totalChars : 0,
+    totalChars
+  }
+}
+
+/**
+ * 智能合并负面提示词
+ */
+function mergeNegativePrompts(
+  userNegative?: string,
+  optimizedNegative?: string,
+  translationNegative: string[] = []
+): string[] {
+  const allPrompts = [
+    ...(userNegative ? userNegative.split(',').map(p => p.trim()) : []),
+    ...(optimizedNegative ? optimizedNegative.split(',').map(p => p.trim()) : []),
+    ...translationNegative
+  ]
+  
+  // 去重并过滤空值
+  const uniquePrompts = [...new Set(allPrompts.filter(Boolean))]
+  
+  // 按重要性排序（变形相关词优先）
+  const priorityKeywords = [
+    'deformed', 'distorted', 'disfigured', 'malformed', 'bad anatomy',
+    'extra fingers', 'missing limbs', 'fused fingers', 'ugly'
+  ]
+  
+  return uniquePrompts.sort((a, b) => {
+    const aPriority = priorityKeywords.some(keyword => a.toLowerCase().includes(keyword)) ? 0 : 1
+    const bPriority = priorityKeywords.some(keyword => b.toLowerCase().includes(keyword)) ? 0 : 1
+    return aPriority - bPriority
+  })
+}
+
+/**
+ * 分析提示词质量
+ */
+function analyzePromptQuality(prompt: string): {
+  length: number;
+  wordCount: number;
+  hasQualityKeywords: boolean;
+  hasStyleKeywords: boolean;
+  complexity: 'simple' | 'medium' | 'complex';
+} {
+  const words = prompt.split(/\s+/).filter(Boolean)
+  const qualityKeywords = ['high quality', 'detailed', 'masterpiece', 'professional', '8k', '4k']
+  const styleKeywords = ['style', 'art', 'design', 'anime', 'realistic', 'pixel', 'cartoon']
+  
+  const hasQualityKeywords = qualityKeywords.some(keyword => 
+    prompt.toLowerCase().includes(keyword)
+  )
+  const hasStyleKeywords = styleKeywords.some(keyword => 
+    prompt.toLowerCase().includes(keyword)
+  )
+  
+  let complexity: 'simple' | 'medium' | 'complex' = 'simple'
+  if (words.length > 20) complexity = 'complex'
+  else if (words.length > 10) complexity = 'medium'
+  
+  return {
+    length: prompt.length,
+    wordCount: words.length,
+    hasQualityKeywords,
+    hasStyleKeywords,
+    complexity
+  }
 }
 
 /**

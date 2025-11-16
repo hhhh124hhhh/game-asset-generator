@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { 
   Gamepad2, 
   Search, 
@@ -12,7 +13,10 @@ import {
   X,
   Book,
   Code,
-  Settings
+  Settings,
+  Home,
+  Heart,
+  Save
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +27,7 @@ export function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const pathname = usePathname()
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen)
@@ -55,6 +60,40 @@ export function Header() {
           </div>
           
           <div className="hidden md:flex items-center space-x-4">
+            {/* 页面切换按钮 */}
+            <div className="flex items-center bg-dark-lighter rounded-lg p-1">
+              <Link href="/">
+                <Button 
+                  variant={pathname === "/" ? "default" : "ghost"} 
+                  size="sm" 
+                  className={`flex items-center space-x-1 ${pathname === "/" ? "bg-primary text-white" : "text-light-dark hover:text-primary"}`}
+                >
+                  <Home className="h-4 w-4" />
+                  <span>生成器</span>
+                </Button>
+              </Link>
+              <Link href="/collections">
+                <Button 
+                  variant={pathname === "/collections" ? "default" : "ghost"} 
+                  size="sm" 
+                  className={`flex items-center space-x-1 ${pathname === "/collections" ? "bg-primary text-white" : "text-light-dark hover:text-primary"}`}
+                >
+                  <Heart className="h-4 w-4" />
+                  <span>收藏</span>
+                </Button>
+              </Link>
+              <Link href="/history">
+                <Button 
+                  variant={pathname === "/history" ? "default" : "ghost"} 
+                  size="sm" 
+                  className={`flex items-center space-x-1 ${pathname === "/history" ? "bg-primary text-white" : "text-light-dark hover:text-primary"}`}
+                >
+                  <History className="h-4 w-4" />
+                  <span>历史</span>
+                </Button>
+              </Link>
+            </div>
+            
             <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
               <DialogTrigger asChild>
                 <Button variant="ghost" size="icon" className="tooltip">
@@ -69,11 +108,6 @@ export function Header() {
                 <ApiSettingsPanel onClose={() => setIsSettingsOpen(false)} />
               </DialogContent>
             </Dialog>
-            
-            <Button variant="ghost" size="icon" className="tooltip">
-              <History className="h-5 w-5 text-light-dark hover:text-primary transition-colors" />
-              <span className="tooltip-text">查看历史</span>
-            </Button>
             
             <Button variant="ghost" size="icon" className="tooltip">
               <Bookmark className="h-5 w-5 text-light-dark hover:text-primary transition-colors" />
@@ -118,6 +152,42 @@ export function Header() {
               </div>
             </div>
             
+            {/* Mobile page switcher */}
+            <div className="mb-4">
+              <div className="flex items-center bg-dark-lighter rounded-lg p-1">
+                <Link href="/" className="flex-1">
+                  <Button 
+                    variant={pathname === "/" ? "default" : "ghost"} 
+                    size="sm" 
+                    className={`w-full flex items-center justify-center space-x-1 ${pathname === "/" ? "bg-primary text-white" : "text-light-dark hover:text-primary"}`}
+                  >
+                    <Home className="h-4 w-4" />
+                    <span>生成器</span>
+                  </Button>
+                </Link>
+                <Link href="/collections" className="flex-1">
+                  <Button 
+                    variant={pathname === "/collections" ? "default" : "ghost"} 
+                    size="sm" 
+                    className={`w-full flex items-center justify-center space-x-1 ${pathname === "/collections" ? "bg-primary text-white" : "text-light-dark hover:text-primary"}`}
+                  >
+                    <Heart className="h-4 w-4" />
+                    <span>收藏</span>
+                  </Button>
+                </Link>
+                <Link href="/history" className="flex-1">
+                  <Button 
+                    variant={pathname === "/history" ? "default" : "ghost"} 
+                    size="sm" 
+                    className={`w-full flex items-center justify-center space-x-1 ${pathname === "/history" ? "bg-primary text-white" : "text-light-dark hover:text-primary"}`}
+                  >
+                    <History className="h-4 w-4" />
+                    <span>历史</span>
+                  </Button>
+                </Link>
+              </div>
+            </div>
+            
             <div className="flex flex-col space-y-2">
               <Link href="/docs" className="flex items-center space-x-2 py-2 px-3 rounded-md hover:bg-dark-lighter">
                 <Book className="h-4 w-4" />
@@ -128,6 +198,14 @@ export function Header() {
                 <span>API指南</span>
               </Link>
             </div>
+            <Link href="/saved-assets" className="flex items-center space-x-2 text-light-dark hover:text-primary">
+              <Save className="h-4 w-4" />
+              <span>已保存素材</span>
+            </Link>
+            <Link href="/profile" className="flex items-center space-x-2 text-light-dark hover:text-primary">
+              <User className="h-4 w-4" />
+              <span>个人资料</span>
+            </Link>
           </div>
         )}
       </div>

@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/use-toast'
 import { Wand2, Copy, RefreshCw, Lightbulb, Target, Palette, Zap, Shield, Star } from 'lucide-react'    
-import { optimizePrompt, type PromptOptimizationResult } from '@/lib/intelligent-prompt-optimizer'
+import { optimizePromptImproved as optimizePrompt, type OptimizationResult } from '@/lib/improved-prompt-optimizer'
 import { type AssetGenerationParams } from '@/types'
 
 interface PromptOptimizerProps {
@@ -18,7 +18,7 @@ interface PromptOptimizerProps {
 }
 
 export function PromptOptimizer({ originalPrompt, params, onOptimizedPrompt }: PromptOptimizerProps) {
-  const [optimizationResult, setOptimizationResult] = useState<PromptOptimizationResult | null>(null)
+  const [optimizationResult, setOptimizationResult] = useState<OptimizationResult | null>(null)
   const [isOptimizing, setIsOptimizing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedTab, setSelectedTab] = useState('optimize')
